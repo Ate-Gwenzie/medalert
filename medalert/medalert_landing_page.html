@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedAlert — Campus Medical Help. Within Reach.</title>
+  <meta name="description" content="MedAlert is a browser-based campus medical assistance and nurse-led emergency coordination platform built for universities and colleges." />
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tailwind Custom Brand Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            crimson: {
+              DEFAULT: '#C8102E',
+              hover: '#A50D26',
+              light: '#FDF2F4',
+              soft: '#FDE8EB',
+            },
+            obsidian: {
+              DEFAULT: '#121316',
+              card: '#1C1E24',
+              border: '#2A2D36',
+            },
+            slatebg: '#F6F7F9',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(18, 19, 22, 0.08)',
+            glow: '0 0 40px -10px rgba(200, 16, 46, 0.35)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Subtle pulse animation for live status indicators */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.85; }
+      70% { transform: scale(1.8); opacity: 0; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: currentColor;
+      animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    /* Smooth tab panel transition */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    /* Custom subtle scrollbar for demo queue */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #F6F7F9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+  </style>
+</head>
+
+<body class="bg-white text-slate-900 font-sans antialiased overflow-x-hidden selection:bg-crimson selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER (Replaces native alerts)                 -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none" aria-live="polite"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. STICKY NAVIGATION BAR                                              -->
+  <!-- ===================================================================== -->
+  <header id="navbar" class="sticky top-0 z-40 bg-obsidian/95 backdrop-blur-md border-b border-obsidian-border transition-shadow">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20">
+        <!-- Brand Logo -->
+        <a href="#" class="flex items-center gap-3 group focus:outline-none">
+          <!-- Custom Inline SVG MedAlert Logo -->
+          <div class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-crimson shadow-glow group-hover:scale-105 transition-transform">
+            <svg class="w-7 h-7" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- Medical Cross -->
+              <path d="M14.5 6C14.5 5.17157 15.1716 4.5 16 4.5H20C20.8284 4.5 21.5 5.17157 21.5 6V14.5H30C30.8284 14.5 31.5 15.1716 31.5 16V20C31.5 20.8284 30.8284 21.5 30 21.5H21.5V30C21.5 30.8284 20.8284 31.5 20 31.5H16C15.1716 31.5 14.5 30.8284 14.5 30V21.5H6C5.17157 21.5 4.5 20.8284 4.5 20V16C4.5 15.1716 5.17157 14.5 6 14.5H14.5V6Z" fill="white" fill-opacity="0.18"/>
+              <path d="M15 7.5C15 6.67157 15.6716 6 16.5 6H19.5C20.3284 6 21 6.67157 21 7.5V15H28.5C29.3284 15 30 15.6716 30 16.5V19.5C30 20.3284 29.3284 21 28.5 21H21V28.5C21 29.3284 20.3284 30 19.5 30H16.5C15.6716 30 15 29.3284 15 28.5V21H7.5C6.67157 21 6 20.3284 6 19.5V16.5C6 15.6716 6.67157 15 7.5 15H15V7.5Z" stroke="white" stroke-width="1.8"/>
+              <!-- ECG Pulse Line -->
+              <path d="M8.5 18H13L15.2 13.5L18.2 22.5L20.5 16.2L22.2 18H27.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Subtle Alert Bell Accent (Top Right) -->
+              <circle cx="28.5" cy="7.5" r="3.5" fill="#FDE047" stroke="#C8102E" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-display font-extrabold text-xl tracking-tight text-white leading-none">
+              Med<span class="text-red-400">Alert</span>
+            </span>
+            <span class="text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase mt-1">
+              Campus Health Support
+            </span>
+          </div>
+        </a>
+
+        <!-- Desktop Navigation Links -->
+        <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300" aria-label="Primary Navigation">
+          <a href="#problem" class="hover:text-white transition-colors">Problem</a>
+          <a href="#features" class="hover:text-white transition-colors">Features</a>
+          <a href="#preview" class="hover:text-white transition-colors">Interactive Preview</a>
+          <a href="#how-it-works" class="hover:text-white transition-colors">How It Works</a>
+          <a href="#why-medalert" class="hover:text-white transition-colors">Why MedAlert</a>
+          <a href="#pricing" class="hover:text-white transition-colors">Pricing</a>
+        </nav>
+
+        <!-- Desktop CTA & Mobile Menu Toggle -->
+        <div class="flex items-center gap-3">
+          <a href="#demo" class="hidden sm:inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-crimson hover:bg-crimson-hover text-white text-sm font-semibold shadow-sm transition-all hover:shadow-glow">
+            Book a Campus Demo
+          </a>
+
+          <!-- Mobile Hamburger Button -->
+          <button id="mobile-menu-btn" type="button" class="lg:hidden inline-flex items-center justify-center p-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-obsidian-card border border-obsidian-border transition-colors" aria-controls="mobile-menu" aria-expanded="false" aria-label="Toggle navigation menu">
+            <svg id="icon-hamburger" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <svg id="icon-close" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Navigation -->
+    <div id="mobile-menu" class="hidden lg:hidden bg-obsidian-card border-t border-obsidian-border">
+      <div class="px-4 pt-3 pb-5 space-y-1.5">
+        <a href="#problem" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">Problem</a>
+        <a href="#features" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">Features</a>
+        <a href="#preview" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">Interactive Preview</a>
+        <a href="#how-it-works" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">How It Works</a>
+        <a href="#why-medalert" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">Why MedAlert</a>
+        <a href="#pricing" class="mobile-nav-link block px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-obsidian hover:text-white transition-colors">Pricing</a>
+        <div class="pt-2">
+          <a href="#demo" class="mobile-nav-link block w-full text-center px-4 py-3 rounded-xl bg-crimson hover:bg-crimson-hover text-white text-sm font-semibold transition-colors">
+            Book a Campus Demo
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =================================================================== -->
+    <!-- 2. HIGH-CONTRAST DARK HERO SECTION                                  -->
+    <!-- =================================================================== -->
+    <section class="relative bg-obsidian text-white overflow-hidden">
+      <!-- Subtle Crimson Ambient Glow -->
+      <div class="pointer-events-none absolute -top-32 right-0 w-[34rem] h-[34rem] rounded-full bg-crimson/15 blur-3xl"></div>
+      <div class="pointer-events-none absolute bottom-0 -left-24 w-[24rem] h-[24rem] rounded-full bg-crimson/10 blur-3xl"></div>
+
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+
+          <!-- Left Column: Hero Copy & CTAs -->
+          <div class="lg:col-span-7 space-y-6">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-obsidian-card border border-obsidian-border text-xs font-semibold tracking-wider text-red-400 uppercase">
+                <span class="relative flex h-2 w-2 text-crimson pulse-ring">
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-crimson"></span>
+                </span>
+                Campus Health Support, Made Simple
+              </span>
+              <span class="inline-flex items-center px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-bold tracking-[0.14em] text-slate-300 uppercase">
+                Request. Connect. Get Help.
+              </span>
+            </div>
+
+            <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-[3.5rem] tracking-tight leading-[1.08] text-white">
+              Campus medical help.<br />
+              <span class="text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-crimson to-red-500">Within reach.</span>
+            </h1>
+
+            <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
+              MedAlert connects students directly with campus nurses—centralizing medical requests, urgency assessment, responder dispatch, and real-time care tracking in one browser-based platform.
+            </p>
+
+            <!-- Hero CTAs -->
+            <div class="flex flex-col sm:flex-row gap-3.5 pt-2">
+              <a href="#demo" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-crimson hover:bg-crimson-hover text-white font-semibold text-sm sm:text-base shadow-glow transition-all">
+                Request a Campus Demo
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </a>
+              <a href="#preview" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-obsidian-card hover:bg-white/10 text-white border border-obsidian-border font-semibold text-sm sm:text-base transition-all">
+                <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Try Interactive Preview
+              </a>
+            </div>
+
+            <!-- Compact Feature Highlights -->
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs sm:text-sm text-slate-400">
+              <span class="inline-flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                Direct nurse coordination
+              </span>
+              <span class="inline-flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                Live request status updates
+              </span>
+              <span class="inline-flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                Zero app installation
+              </span>
+            </div>
+          </div>
+
+          <!-- Right Column: Live UI Card Mockup ("A clearer path to care") -->
+          <div class="lg:col-span-5">
+            <div class="relative rounded-2xl bg-obsidian-card border border-obsidian-border p-5 sm:p-6 shadow-2xl">
+              <!-- Top Crimson Accent Bar -->
+              <div class="absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-crimson via-red-500 to-amber-500"></div>
+
+              <!-- Card Header -->
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <p class="text-[11px] font-bold tracking-[0.14em] text-red-400 uppercase">Your Campus Care</p>
+                  <h2 class="font-display font-bold text-lg sm:text-xl text-white mt-0.5">A clearer path to care</h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  Live Sync
+                </span>
+              </div>
+
+              <!-- Inner White Request Card (Inspired by MedAlert App UI) -->
+              <div class="rounded-xl bg-white text-slate-900 p-4 sm:p-5 shadow-md space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-medium text-slate-500">Medical assistance request</p>
+                    <p class="font-display font-bold text-base text-slate-900 mt-0.5">Dizziness &amp; Shortness of Breath</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-[11px] font-bold tracking-wide uppercase">
+                    High Priority
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 pb-1 border-t border-slate-100 text-xs">
+                  <div class="flex items-center gap-1.5 text-slate-600 font-medium">
+                    <svg class="w-4 h-4 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>Main Library &bull; 2nd Floor</span>
+                  </div>
+                  <span class="font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">MA-2026-0148</span>
+                </div>
+              </div>
+
+              <!-- Animated 3-Step Request Progress Bar -->
+              <div class="mt-5 pt-4 border-t border-obsidian-border">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold text-slate-300">Request progress</span>
+                  <span id="hero-status-label" class="text-xs font-semibold text-amber-400">Responder Dispatched</span>
+                </div>
+
+                <!-- Step Nodes & Connecting Line -->
+                <div class="relative flex items-center justify-between">
+                  <!-- Background Track -->
+                  <div class="absolute left-4 right-4 top-3.5 h-1 bg-slate-700 rounded-full"></div>
+                  <!-- Active Progress Bar -->
+                  <div id="hero-progress-bar" class="absolute left-4 top-3.5 h-1 bg-crimson rounded-full transition-all duration-700 ease-in-out" style="width: 48%;"></div>
+
+                  <!-- Step 1 -->
+                  <div class="relative z-10 flex flex-col items-center gap-1.5">
+                    <div id="hero-step-1" class="w-7 h-7 rounded-full bg-crimson text-white flex items-center justify-center text-xs font-bold ring-4 ring-obsidian-card transition-colors">1</div>
+                    <span class="text-[11px] font-medium text-slate-300">Submitted</span>
+                  </div>
+
+                  <!-- Step 2 -->
+                  <div class="relative z-10 flex flex-col items-center gap-1.5">
+                    <div id="hero-step-2" class="w-7 h-7 rounded-full bg-crimson text-white flex items-center justify-center text-xs font-bold ring-4 ring-obsidian-card transition-colors">2</div>
+                    <span class="text-[11px] font-medium text-slate-300">Dispatched</span>
+                  </div>
+
+                  <!-- Step 3 -->
+                  <div class="relative z-10 flex flex-col items-center gap-1.5">
+                    <div id="hero-step-3" class="w-7 h-7 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold ring-4 ring-obsidian-card transition-colors">3</div>
+                    <span class="text-[11px] font-medium text-slate-400">Complete</span>
+                  </div>
+                </div>
+
+                <!-- Assigned Nurse Micro-Bar -->
+                <div class="mt-5 flex items-center justify-between rounded-xl bg-obsidian/70 border border-obsidian-border px-3.5 py-2.5">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full bg-crimson/20 border border-crimson/40 flex items-center justify-center text-xs font-bold text-red-300">
+                      JS
+                    </div>
+                    <div>
+                      <p class="text-xs font-semibold text-white">John Vincent Siamen, RN</p>
+                      <p class="text-[11px] text-slate-400">Assigned Campus Nurse</p>
+                    </div>
+                  </div>
+                  <span id="hero-eta-badge" class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg">En Route</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trust / Context Strip Below Hero -->
+      <div class="border-t border-obsidian-border bg-obsidian-card/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center md:text-left divide-y md:divide-y-0 md:divide-x divide-obsidian-border">
+            <div class="flex items-center justify-center md:justify-start gap-3 pt-1 md:pt-0">
+              <div class="w-9 h-9 rounded-lg bg-crimson/15 text-red-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300"><strong class="text-white">41%</strong> of emergency medical studies cite communication barriers <span class="text-slate-400">(Pant et al., 2026)</span></p>
+            </div>
+            <div class="flex items-center justify-center md:justify-start gap-3 pt-4 md:pt-0 md:pl-6">
+              <div class="w-9 h-9 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300"><strong class="text-white">100% Browser-Based</strong> — No app download or storage needed</p>
+            </div>
+            <div class="flex items-center justify-center md:justify-start gap-3 pt-4 md:pt-0 md:pl-6">
+              <div class="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300"><strong class="text-white">Built for Campus Clinics</strong> &amp; nurse-led emergency workflows</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 3. THE PROBLEM & WHY IT MATTERS SECTION                             -->
+    <!-- =================================================================== -->
+    <section id="problem" class="py-16 sm:py-24 bg-slatebg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Section Header -->
+        <div class="max-w-3xl mx-auto text-center mb-14">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+            The Problem
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+            Care coordination, without the confusion.
+          </h2>
+          <p class="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed">
+            When a student experiences a sudden medical emergency on a large campus, informal chats and paper logs cost precious minutes. MedAlert replaces scattered channels with one structured response pipeline.
+          </p>
+        </div>
+
+        <!-- Split Comparison Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+          <!-- The Old Way -->
+          <div class="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-soft">
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-xl text-obsidian">The Old Way</h3>
+                <p class="text-xs text-slate-500">Informal channels &amp; manual clinic reporting</p>
+              </div>
+            </div>
+
+            <ul class="space-y-4 text-sm sm:text-base text-slate-600">
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold">&times;</span>
+                <span><strong class="text-slate-800">Scattered Messenger chats, SMS &amp; phone calls</strong> buried under everyday messages.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold">&times;</span>
+                <span><strong class="text-slate-800">Unclear student locations</strong> across sprawling buildings, floors, and campus wings.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold">&times;</span>
+                <span><strong class="text-slate-800">Delayed urgency triage</strong> with no clear distinction between minor concerns and emergencies.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold">&times;</span>
+                <span><strong class="text-slate-800">Limited visibility of responders</strong>—students don't know if help is on the way.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-xs font-bold">&times;</span>
+                <span><strong class="text-slate-800">Paper logbooks</strong> that are hard to search, audit, or share across clinic shifts.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- The MedAlert Way -->
+          <div class="rounded-2xl bg-obsidian text-white border border-obsidian-border p-6 sm:p-8 shadow-xl relative overflow-hidden">
+            <div class="absolute top-0 inset-x-0 h-1 bg-crimson"></div>
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-10 h-10 rounded-xl bg-crimson text-white flex items-center justify-center shadow-glow">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-xl text-white">The MedAlert Way</h3>
+                <p class="text-xs text-slate-400">Centralized, nurse-led campus coordination</p>
+              </div>
+            </div>
+
+            <ul class="space-y-4 text-sm sm:text-base text-slate-300">
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                <span><strong class="text-white">Centralized browser intake</strong>—students submit structured medical requests in seconds.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                <span><strong class="text-white">Exact building &amp; room location</strong> captured upfront so responders go straight to the student.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                <span><strong class="text-white">Instant urgency triage</strong> with Low, Medium, and High priority badges sorting the queue.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                <span><strong class="text-white">Clear nurse assignment &amp; live tracking</strong> so students and admins see every response stage.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                <span><strong class="text-white">Searchable digital case history</strong> eliminating paper clutter and streamlining clinic reports.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Research Highlight Banner -->
+        <div class="mt-8 rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-soft">
+          <div class="flex items-center gap-4">
+            <div class="shrink-0 font-display font-extrabold text-3xl sm:text-4xl text-crimson bg-crimson-light px-4 py-2.5 rounded-xl border border-crimson-soft">
+              41%
+            </div>
+            <div>
+              <h4 class="font-display font-bold text-base sm:text-lg text-obsidian">
+                41% of 17 reviewed studies identified emergency communication barriers.
+              </h4>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Source: Pant et al., Emergency Medical Services Systematic Review (2026) &bull; Validated with 10/10 interviewed school nurses &amp; nursing interns.
+              </p>
+            </div>
+          </div>
+          <a href="#preview" class="shrink-0 inline-flex items-center gap-2 text-sm font-semibold text-crimson hover:text-crimson-hover transition-colors">
+            See how MedAlert solves it
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 4. CORE PLATFORM FEATURES (6-CARD GRID)                             -->
+    <!-- =================================================================== -->
+    <section id="features" class="py-16 sm:py-24 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center mb-14">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+            Platform Capabilities
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+            Everything your campus clinic needs in one place.
+          </h2>
+          <p class="mt-4 text-base sm:text-lg text-slate-600">
+            Designed around real school nurse workflows—from the moment a student asks for help to final clinical documentation.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Feature 1 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-crimson-soft text-crimson flex items-center justify-center mb-5 group-hover:bg-crimson group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Instant Student Requests</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Students submit illness, injury, or supply requests with exact building/room details and urgency level in seconds from any browser.
+            </p>
+          </div>
+
+          <!-- Feature 2 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-5 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Urgency Triage &amp; Prioritization</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Color-coded Low, Medium, and High priority levels ensure critical emergencies rise straight to the top of the clinic queue.
+            </p>
+          </div>
+
+          <!-- Feature 3 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Clinic Admin Dispatch</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Live dispatch board displaying total requests, urgent cases, awaiting assignments, and active responders for rapid nurse assignment.
+            </p>
+          </div>
+
+          <!-- Feature 4 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Nurse-Led Assignment Dashboard</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Dedicated responder workspace to review reported symptoms, confirm campus locations, accept dispatches, and record clinical notes.
+            </p>
+          </div>
+
+          <!-- Feature 5 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-5 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Real-Time Status &amp; Case History</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Transparent progress tracking for students and organized, searchable digital medical logs for clinic administrators and audits.
+            </p>
+          </div>
+
+          <!-- Feature 6 -->
+          <div class="group rounded-2xl bg-slatebg hover:bg-white border border-slate-200/80 hover:border-crimson/30 p-6 sm:p-7 transition-all hover:shadow-soft">
+            <div class="w-12 h-12 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center mb-5 group-hover:bg-obsidian group-hover:text-white transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+              </svg>
+            </div>
+            <h3 class="font-display font-bold text-lg text-obsidian mb-2">Equipment &amp; Staff Readiness</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Monitor available clinic personnel and essential medical equipment inventory right alongside live campus dispatch operations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 5. INTERACTIVE PRODUCT PREVIEW (3-TAB LIVE SIMULATION)              -->
+    <!-- =================================================================== -->
+    <section id="preview" class="py-16 sm:py-24 bg-obsidian text-white relative overflow-hidden">
+      <div class="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[48rem] h-[24rem] bg-crimson/10 blur-3xl rounded-full"></div>
+
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Section Header -->
+        <div class="max-w-3xl mx-auto text-center mb-10">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson/20 border border-crimson/30 text-red-300 text-xs font-bold tracking-wider uppercase mb-3">
+            Interactive Live Preview
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white tracking-tight">
+            Experience the MedAlert workflow firsthand.
+          </h2>
+          <p class="mt-3 text-base text-slate-300">
+            Submit a test student request, dispatch a campus nurse from the Admin Queue, and complete the response in the Nurse Workspace—all live in your browser.
+          </p>
+        </div>
+
+        <!-- Tab Switcher Controls -->
+        <div class="flex flex-wrap justify-center gap-2.5 mb-8" role="tablist" aria-label="MedAlert Interface Preview Tabs">
+          <button type="button" data-tab="student" role="tab" aria-selected="true"
+            class="demo-tab-btn px-5 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-crimson text-white shadow-glow">
+            <span class="w-5 h-5 rounded-full bg-white/20 text-[11px] font-bold flex items-center justify-center">1</span>
+            Student Request Portal
+          </button>
+          <button type="button" data-tab="dispatch" role="tab" aria-selected="false"
+            class="demo-tab-btn px-5 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-obsidian-card text-slate-300 hover:text-white border border-obsidian-border">
+            <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">2</span>
+            Clinic Admin Dispatch
+            <span id="tab-badge-pending" class="ml-1 px-2 py-0.5 rounded-full bg-crimson text-white text-[11px] font-bold">2</span>
+          </button>
+          <button type="button" data-tab="nurse" role="tab" aria-selected="false"
+            class="demo-tab-btn px-5 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-obsidian-card text-slate-300 hover:text-white border border-obsidian-border">
+            <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">3</span>
+            Nurse Assignment View
+            <span id="tab-badge-assigned" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">1</span>
+          </button>
+        </div>
+
+        <!-- App Browser Window Frame -->
+        <div class="rounded-2xl bg-obsidian-card border border-obsidian-border shadow-2xl overflow-hidden">
+          <!-- Mock Browser Top Bar -->
+          <div class="flex items-center justify-between px-4 sm:px-5 py-3 bg-[#16181D] border-b border-obsidian-border">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-red-500/80"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-400/80"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-obsidian border border-obsidian-border text-xs text-slate-400 font-mono">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              <span id="demo-url-bar">medalert.campus.edu/request-assistance</span>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Interactive Sandbox</span>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 1: STUDENT REQUEST PORTAL                                   -->
+          <!-- =============================================================== -->
+          <div id="panel-student" class="demo-panel bg-slatebg text-slate-900 p-5 sm:p-8 animate-fade-up">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+              <!-- Student Form -->
+              <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+                <div class="mb-5">
+                  <h3 class="font-display font-bold text-xl text-obsidian">Request medical assistance</h3>
+                  <p class="text-sm text-slate-500 mt-0.5">Tell the campus clinic what you need. Your simulated request goes straight into the Admin Dispatch tab.</p>
+                </div>
+
+                <form id="sim-student-form" class="space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="sim-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
+                      <input id="sim-name" type="text" value="Jordan Reyes" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                    </div>
+                    <div>
+                      <label for="sim-id" class="block text-xs font-semibold text-slate-700 mb-1.5">Student ID *</label>
+                      <input id="sim-id" type="text" value="2026-01234" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                    </div>
+                  </div>
+
+                  <!-- Issue Type Pills -->
+                  <div>
+                    <span class="block text-xs font-semibold text-slate-700 mb-1.5">What do you need help with? *</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="sim-issue-group">
+                      <button type="button" data-issue="Illness" class="sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-crimson bg-crimson-light text-crimson transition-all">Illness</button>
+                      <button type="button" data-issue="Injury" class="sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-all">Injury</button>
+                      <button type="button" data-issue="Medication / Supplies" class="sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-all">Medication / Supplies</button>
+                      <button type="button" data-issue="Other" class="sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-all">Other</button>
+                    </div>
+                  </div>
+
+                  <!-- Urgency Pills -->
+                  <div>
+                    <span class="block text-xs font-semibold text-slate-700 mb-1.5">Urgency Level *</span>
+                    <div class="grid grid-cols-3 gap-2.5" id="sim-urgency-group">
+                      <button type="button" data-urgency="Low" class="sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-blue-50 transition-all">Low</button>
+                      <button type="button" data-urgency="Medium" class="sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-amber-50 transition-all">Medium</button>
+                      <button type="button" data-urgency="High" class="sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border-2 border-red-600 bg-red-50 text-red-700 transition-all">High</button>
+                    </div>
+                  </div>
+
+                  <!-- Campus Location -->
+                  <div>
+                    <label for="sim-location" class="block text-xs font-semibold text-slate-700 mb-1.5">Where are you on campus? *</label>
+                    <input id="sim-location" type="text" value="Main Library • 2nd Floor" required placeholder="e.g., Science Hall • Lab 204" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                      <button type="button" class="quick-loc text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">Main Library • 2nd Floor</button>
+                      <button type="button" class="quick-loc text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">CCS Building • Room 302</button>
+                      <button type="button" class="quick-loc text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">University Gymnasium</button>
+                    </div>
+                  </div>
+
+                  <!-- Brief Description -->
+                  <div>
+                    <label for="sim-desc" class="block text-xs font-semibold text-slate-700 mb-1.5">Briefly describe what is happening *</label>
+                    <textarea id="sim-desc" rows="2" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson">Feeling dizzy and lightheaded after class; requesting nurse assistance.</textarea>
+                  </div>
+
+                  <div class="pt-1 flex flex-wrap items-center gap-3">
+                    <button type="submit" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-crimson hover:bg-crimson-hover text-white text-sm font-semibold shadow-sm transition-all">
+                      Simulate Request
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                    </button>
+                    <span class="text-xs text-slate-500">Adds live to the Clinic Admin Dispatch tab.</span>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Safety Reminder Side Panel -->
+              <div class="lg:col-span-4 space-y-3.5">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h4 class="font-display font-bold text-base text-obsidian mb-1">A quick safety reminder</h4>
+                  <p class="text-xs text-slate-500 mb-4">Choose the level that best matches your situation. Clinic staff will review and triage immediately.</p>
+
+                  <div class="space-y-3">
+                    <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200/80">
+                      <span class="inline-block px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold uppercase">Low</span>
+                      <p class="text-xs font-bold text-blue-950 mt-1.5">Non-urgent concern</p>
+                      <p class="text-[11px] text-blue-800/80 mt-0.5">General wellness checks, bandages, or routine supplies.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80">
+                      <span class="inline-block px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold uppercase">Medium</span>
+                      <p class="text-xs font-bold text-amber-950 mt-1.5">Needs timely attention</p>
+                      <p class="text-[11px] text-amber-900/80 mt-0.5">Fever, sprains, or persistent discomfort needing prompt care.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-red-50 border border-red-200/80">
+                      <span class="inline-block px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-bold uppercase">High</span>
+                      <p class="text-xs font-bold text-red-950 mt-1.5">Immediate help needed</p>
+                      <p class="text-[11px] text-red-900/80 mt-0.5">Fainting, breathing difficulty, or acute injury. Prioritized at top of queue.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 2: CLINIC ADMIN DISPATCH                                    -->
+          <!-- =============================================================== -->
+          <div id="panel-dispatch" class="demo-panel hidden bg-slatebg text-slate-900 p-5 sm:p-8 animate-fade-up">
+            <!-- KPI Row -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs font-semibold text-slate-500">Total Requests</p>
+                <p id="kpi-total" class="font-display font-extrabold text-2xl sm:text-3xl text-obsidian mt-1">4</p>
+                <div class="h-1 w-10 bg-obsidian rounded-full mt-2"></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs font-semibold text-slate-500">Urgent Priority</p>
+                <p id="kpi-urgent" class="font-display font-extrabold text-2xl sm:text-3xl text-crimson mt-1">2</p>
+                <div class="h-1 w-10 bg-crimson rounded-full mt-2"></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs font-semibold text-slate-500">Awaiting Assignment</p>
+                <p id="kpi-awaiting" class="font-display font-extrabold text-2xl sm:text-3xl text-amber-600 mt-1">2</p>
+                <div class="h-1 w-10 bg-amber-500 rounded-full mt-2"></div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs font-semibold text-slate-500">Active Responders</p>
+                <p id="kpi-active" class="font-display font-extrabold text-2xl sm:text-3xl text-emerald-600 mt-1">1</p>
+                <div class="h-1 w-10 bg-emerald-500 rounded-full mt-2"></div>
+              </div>
+            </div>
+
+            <!-- Queue & Selected Request Details -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Left: Request Queue -->
+              <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="font-display font-bold text-base text-obsidian">Request Queue</h3>
+                    <p class="text-xs text-slate-500">Sorted by urgency &amp; recency</p>
+                  </div>
+                  <div class="flex gap-1" id="queue-filters">
+                    <button type="button" data-filter="all" class="q-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-crimson text-white">All</button>
+                    <button type="button" data-filter="High" class="q-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Urgent</button>
+                    <button type="button" data-filter="Awaiting" class="q-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Awaiting</button>
+                  </div>
+                </div>
+
+                <!-- Dynamic Queue List -->
+                <div id="dispatch-queue-list" class="space-y-2.5 max-h-[370px] overflow-y-auto custom-scroll pr-1">
+                  <!-- Populated dynamically via JavaScript -->
+                </div>
+              </div>
+
+              <!-- Right: Selected Request Inspector -->
+              <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+                <div id="dispatch-detail-content">
+                  <!-- Populated dynamically via JavaScript -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 3: NURSE ASSIGNMENT VIEW                                    -->
+          <!-- =============================================================== -->
+          <div id="panel-nurse" class="demo-panel hidden bg-slatebg text-slate-900 p-5 sm:p-8 animate-fade-up">
+            <!-- Dark Alert Banner -->
+            <div class="rounded-xl bg-obsidian text-white px-5 py-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-bold tracking-wider uppercase text-red-400">Nurse Responder Workspace</p>
+                <h3 class="font-display font-bold text-base sm:text-lg text-white mt-0.5">Active Student Assignment</h3>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="nurse-case-select" class="text-xs text-slate-400">Switch case:</label>
+                <select id="nurse-case-select" class="bg-obsidian-card border border-obsidian-border text-white text-xs font-semibold rounded-lg px-3 py-2 focus:outline-none focus:border-crimson">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+            </div>
+
+            <div id="nurse-workspace-body" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Populated dynamically via JavaScript -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 6. HOW IT WORKS (3-STEP WORKFLOW)                                   -->
+    <!-- =================================================================== -->
+    <section id="how-it-works" class="py-16 sm:py-24 bg-slatebg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center mb-14">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+            Simple 3-Step Workflow
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+            From distress signal to bedside care in minutes.
+          </h2>
+        </div>
+
+        <div class="relative grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+          <!-- Connecting line on desktop -->
+          <div class="hidden md:block absolute top-14 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-crimson/30 via-crimson to-crimson/30"></div>
+
+          <!-- Step 01 -->
+          <div class="relative rounded-2xl bg-white border border-slate-200 p-7 shadow-soft text-center md:text-left">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-crimson text-white font-display font-extrabold text-xl shadow-glow mb-5">
+              01
+            </div>
+            <h3 class="font-display font-bold text-xl text-obsidian mb-2.5">Request in Seconds</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              A student opens MedAlert in any mobile or desktop browser, selects their concern and urgency level, and shares their exact campus building and room.
+            </p>
+          </div>
+
+          <!-- Step 02 -->
+          <div class="relative rounded-2xl bg-white border border-slate-200 p-7 shadow-soft text-center md:text-left">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-obsidian text-white font-display font-extrabold text-xl shadow-md mb-5">
+              02
+            </div>
+            <h3 class="font-display font-bold text-xl text-obsidian mb-2.5">Triage &amp; Dispatch</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Clinic administrators immediately see prioritized incoming cases on the live dispatch board and assign the nearest available campus nurse.
+            </p>
+          </div>
+
+          <!-- Step 03 -->
+          <div class="relative rounded-2xl bg-white border border-slate-200 p-7 shadow-soft text-center md:text-left">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-600 text-white font-display font-extrabold text-xl shadow-md mb-5">
+              03
+            </div>
+            <h3 class="font-display font-bold text-xl text-obsidian mb-2.5">Track &amp; Resolve</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              The assigned nurse accepts the dispatch, coordinates care in real time, and logs clinical notes—automatically building a searchable case history.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 7. COMPETITIVE COMPARISON TABLE                                     -->
+    <!-- =================================================================== -->
+    <section id="why-medalert" class="py-16 sm:py-24 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center mb-12">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+            Why Campuses Switch
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+            Built specifically for campus medical clinics.
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Unlike generic chat apps or expensive enterprise security suites, MedAlert focuses 100% on nurse-led medical triage and responder coordination.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 shadow-soft overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[640px]">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slatebg">
+                  <th class="py-4 px-6 text-xs font-bold uppercase tracking-wider text-slate-500 w-2/5">Capability</th>
+                  <th class="py-4 px-6 text-sm font-display font-extrabold text-white bg-crimson text-center w-1/5">MedAlert</th>
+                  <th class="py-4 px-6 text-xs font-bold uppercase tracking-wider text-slate-600 text-center w-1/5">Phone, SMS, Messenger &amp; Paper Logs</th>
+                  <th class="py-4 px-6 text-xs font-bold uppercase tracking-wider text-slate-600 text-center w-1/5">Generic Alert Tools <span class="block font-normal normal-case text-[11px] text-slate-400">(Rave Guardian / Omnilert)</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-sm">
+                <tr class="hover:bg-slatebg/60 transition-colors">
+                  <td class="py-4 px-6 font-semibold text-obsidian">Nurse-Centered Medical Triage</td>
+                  <td class="py-4 px-6 bg-crimson-light/60 text-center">
+                    <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      Built-in
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-center text-slate-400 font-medium">None</td>
+                  <td class="py-4 px-6 text-center text-amber-600 font-medium">Security-focused</td>
+                </tr>
+                <tr class="hover:bg-slatebg/60 transition-colors">
+                  <td class="py-4 px-6 font-semibold text-obsidian">Exact Campus Location Intake</td>
+                  <td class="py-4 px-6 bg-crimson-light/60 text-center">
+                    <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      Structured
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-center text-slate-400 font-medium">Manual / Unclear</td>
+                  <td class="py-4 px-6 text-center text-slate-600 font-medium">Partial</td>
+                </tr>
+                <tr class="hover:bg-slatebg/60 transition-colors">
+                  <td class="py-4 px-6 font-semibold text-obsidian">Live Responder Assignment</td>
+                  <td class="py-4 px-6 bg-crimson-light/60 text-center">
+                    <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      Real-Time
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-center text-slate-400 font-medium">Ad-hoc</td>
+                  <td class="py-4 px-6 text-center text-slate-600 font-medium">Limited</td>
+                </tr>
+                <tr class="hover:bg-slatebg/60 transition-colors">
+                  <td class="py-4 px-6 font-semibold text-obsidian">Zero-Install Browser Access</td>
+                  <td class="py-4 px-6 bg-crimson-light/60 text-center">
+                    <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      100% Web
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-center text-slate-600 font-medium">Requires Apps / Load</td>
+                  <td class="py-4 px-6 text-center text-slate-400 font-medium">App Download Required</td>
+                </tr>
+                <tr class="hover:bg-slatebg/60 transition-colors">
+                  <td class="py-4 px-6 font-semibold text-obsidian">Campus-Friendly Pricing</td>
+                  <td class="py-4 px-6 bg-crimson-light/60 text-center">
+                    <span class="inline-flex items-center gap-1 font-bold text-crimson">
+                      <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                      ₱25k/yr + Free Pilot
+                    </span>
+                  </td>
+                  <td class="py-4 px-6 text-center text-slate-600 font-medium">Free (High Delay Cost)</td>
+                  <td class="py-4 px-6 text-center text-red-600 font-medium">Enterprise Cost</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 8. PRICING & INSTITUTIONAL PLANS                                    -->
+    <!-- =================================================================== -->
+    <section id="pricing" class="py-16 sm:py-24 bg-slatebg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center mb-14">
+          <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+            Transparent Institutional Pricing
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+            Start with a free campus pilot. Scale when ready.
+          </h2>
+          <p class="mt-3 text-base text-slate-600">
+            Designed to fit university and college clinic budgets—with zero hidden per-student fees.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto items-stretch">
+          <!-- Plan 1: Campus Pilot -->
+          <div class="rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-soft flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-xl text-obsidian">Campus Pilot</h3>
+                <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Evaluation</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-2">Ideal for campus clinics evaluating MedAlert with a core nursing team.</p>
+
+              <div class="mt-6 pb-6 border-b border-slate-100">
+                <span class="font-display font-extrabold text-4xl text-obsidian">Free</span>
+                <span class="text-sm text-slate-500 ml-1">/ pilot period</span>
+              </div>
+
+              <ul class="mt-6 space-y-3.5 text-sm text-slate-600">
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Core student medical request form
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Basic clinic dispatch queue &amp; urgency levels
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Guided onboarding walkthrough
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Standard email support
+                </li>
+              </ul>
+            </div>
+
+            <div class="mt-8">
+              <button type="button" data-select-plan="Campus Pilot (Free)" class="select-plan-btn w-full py-3.5 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-obsidian font-semibold text-sm transition-colors">
+                Request Free Pilot
+              </button>
+            </div>
+          </div>
+
+          <!-- Plan 2: University Subscription (Recommended) -->
+          <div class="relative rounded-2xl bg-white border-2 border-crimson p-7 sm:p-8 shadow-xl flex flex-col justify-between">
+            <span class="absolute -top-3.5 right-6 px-3.5 py-1 rounded-full bg-crimson text-white text-xs font-bold tracking-wide uppercase shadow-sm">
+              Recommended
+            </span>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-xl text-obsidian">University Subscription</h3>
+              </div>
+              <p class="text-sm text-slate-500 mt-2">Complete campus-wide medical request &amp; nurse coordination suite.</p>
+
+              <div class="mt-6 pb-6 border-b border-slate-100">
+                <span class="font-display font-extrabold text-4xl text-crimson">₱25,000</span>
+                <span class="text-sm text-slate-500 ml-1">/ year per campus</span>
+              </div>
+
+              <ul class="mt-6 space-y-3.5 text-sm text-slate-700">
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  <strong>Full Student Request Portal</strong> (unlimited requests)
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  <strong>Clinic Admin Dispatch</strong> &amp; Live KPI Board
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  <strong>Dedicated Nurse Dashboards</strong> &amp; Responder Checklists
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Equipment &amp; Staff Readiness Tracking
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Searchable Digital Case History &amp; Logs
+                </li>
+                <li class="flex items-center gap-3">
+                  <svg class="w-5 h-5 text-crimson shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  Online Staff Training, Orientation &amp; Priority Support
+                </li>
+              </ul>
+            </div>
+
+            <div class="mt-8">
+              <button type="button" data-select-plan="University Subscription (₱25,000/year)" class="select-plan-btn w-full py-3.5 px-5 rounded-xl bg-crimson hover:bg-crimson-hover text-white font-semibold text-sm shadow-glow transition-all">
+                Book University Demo
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 9. BUILT FOR CAMPUS HEALTH (ABOUT / TEAM ORIGIN)                    -->
+    <!-- =================================================================== -->
+    <section class="py-16 sm:py-20 bg-white border-y border-slate-200/80">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="rounded-3xl bg-obsidian text-white p-7 sm:p-12 relative overflow-hidden">
+          <div class="pointer-events-none absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-crimson/20 blur-3xl"></div>
+
+          <div class="relative grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div class="md:col-span-8 space-y-4">
+              <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-red-300 text-xs font-bold tracking-wider uppercase">
+                Origin Story
+              </span>
+              <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+                Engineered by students who know campus life firsthand.
+              </h2>
+              <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                MedAlert was created by Computer Science students in <strong class="text-white">Zamboanga City, Philippines</strong>—originally designed for <strong class="text-white">Western Mindanao State University (WMSU)</strong> and universities across the Zamboanga Peninsula. After witnessing how difficult it can be to reach clinic personnel across large campus grounds during sudden health emergencies, we partnered with school nurses to build a lightweight, reliable bridge between students in distress and dedicated campus health teams.
+              </p>
+            </div>
+
+            <div class="md:col-span-4 grid grid-cols-2 md:grid-cols-1 gap-3.5">
+              <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-4">
+                <p class="font-display font-extrabold text-2xl text-red-400">WMSU</p>
+                <p class="text-xs text-slate-400 mt-0.5">Originating Campus, Zamboanga City</p>
+              </div>
+              <div class="rounded-2xl bg-obsidian-card border border-obsidian-border p-4">
+                <p class="font-display font-extrabold text-2xl text-emerald-400">10 / 10</p>
+                <p class="text-xs text-slate-400 mt-0.5">School nurses validated problem urgency</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 10. REQUEST A CAMPUS DEMO / CONTACT SECTION                         -->
+    <!-- =================================================================== -->
+    <section id="demo" class="py-16 sm:py-24 bg-slatebg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+
+          <!-- Left Column: Contact & Onboarding Details -->
+          <div class="lg:col-span-5 space-y-6">
+            <div>
+              <span class="inline-block px-3.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold tracking-wider uppercase mb-3">
+                Get Started
+              </span>
+              <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-obsidian tracking-tight">
+                Bring MedAlert to your campus clinic.
+              </h2>
+              <p class="mt-3 text-base text-slate-600 leading-relaxed">
+                Schedule a live online product demonstration or request a free Campus Pilot for your university or college health center.
+              </p>
+            </div>
+
+            <div class="space-y-4 pt-2">
+              <div class="flex items-start gap-4 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                <div class="w-10 h-10 rounded-xl bg-crimson-soft text-crimson flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                </div>
+                <div>
+                  <h3 class="font-display font-bold text-sm text-obsidian">Email Support &amp; Inquiries</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">hello@medalert-campus.ph</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-4 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                </div>
+                <div>
+                  <h3 class="font-display font-bold text-sm text-obsidian">Online Product Demonstrations</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">20-minute walkthrough tailored for school nurses &amp; admins</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-4 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                </div>
+                <div>
+                  <h3 class="font-display font-bold text-sm text-obsidian">Campus Clinic Onboarding</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Zamboanga City, Zamboanga Peninsula, Philippines</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Demo Request Form -->
+          <div class="lg:col-span-7">
+            <div class="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-soft">
+              <!-- Active Form -->
+              <form id="demo-request-form" class="space-y-4" novalidate>
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="font-display font-bold text-xl text-obsidian">Request a Campus Demo</h3>
+                  <span id="selected-plan-pill" class="hidden px-2.5 py-1 rounded-full bg-crimson-soft text-crimson text-xs font-bold"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="demo-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
+                    <input id="demo-name" name="name" type="text" required placeholder="e.g., John Vincent Siamen"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                  </div>
+                  <div>
+                    <label for="demo-email" class="block text-xs font-semibold text-slate-700 mb-1.5">Institutional Email *</label>
+                    <input id="demo-email" name="email" type="email" required placeholder="nurse@university.edu.ph"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="demo-school" class="block text-xs font-semibold text-slate-700 mb-1.5">University / College Name *</label>
+                    <input id="demo-school" name="school" type="text" required placeholder="e.g., Western Mindanao State University"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+                  </div>
+                  <div>
+                    <label for="demo-role" class="block text-xs font-semibold text-slate-700 mb-1.5">Your Role *</label>
+                    <select id="demo-role" name="role" required
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson">
+                      <option value="">Select your role...</option>
+                      <option value="School Nurse">School Nurse</option>
+                      <option value="Clinic Admin">Clinic Admin</option>
+                      <option value="University Administrator">University Administrator</option>
+                      <option value="Student Leader">Student Leader</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="demo-message" class="block text-xs font-semibold text-slate-700 mb-1.5">Message or Campus Clinic Needs</label>
+                  <textarea id="demo-message" name="message" rows="3" placeholder="Tell us about your campus size, clinic staff, or preferred demo schedule..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson"></textarea>
+                </div>
+
+                <!-- Inline Validation Error Banner -->
+                <div id="demo-form-error" class="hidden rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-700"></div>
+
+                <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-crimson hover:bg-crimson-hover text-white font-semibold text-sm sm:text-base shadow-sm hover:shadow-glow transition-all flex items-center justify-center gap-2">
+                  Submit Demo Request
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                </button>
+              </form>
+
+              <!-- Confirmation State (Hidden until submitted) -->
+              <div id="demo-form-success" class="hidden text-center py-8 space-y-4 animate-fade-up">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                  <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h3 class="font-display font-bold text-2xl text-obsidian">Demo Request Received!</h3>
+                <p id="demo-success-summary" class="text-sm text-slate-600 max-w-md mx-auto leading-relaxed"></p>
+                <div class="pt-2">
+                  <button id="demo-reset-btn" type="button" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-obsidian text-sm font-semibold transition-colors">
+                    Submit Another Request
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 11. CLEAN DARK FOOTER                                                 -->
+  <!-- ===================================================================== -->
+  <footer class="bg-obsidian text-slate-400 border-t border-obsidian-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-8 pb-8 border-b border-obsidian-border">
+        <!-- Footer Brand -->
+        <div class="space-y-3">
+          <a href="#" class="flex items-center gap-3">
+            <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-crimson">
+              <svg class="w-6 h-6" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M15 7.5C15 6.67157 15.6716 6 16.5 6H19.5C20.3284 6 21 6.67157 21 7.5V15H28.5C29.3284 15 30 15.6716 30 16.5V19.5C30 20.3284 29.3284 21 28.5 21H21V28.5C21 29.3284 20.3284 30 19.5 30H16.5C15.6716 30 15 29.3284 15 28.5V21H7.5C6.67157 21 6 20.3284 6 19.5V16.5C6 15.6716 6.67157 15 7.5 15H15V7.5Z" stroke="white" stroke-width="1.8"/>
+                <path d="M8.5 18H13L15.2 13.5L18.2 22.5L20.5 16.2L22.2 18H27.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="28.5" cy="7.5" r="3.5" fill="#FDE047" stroke="#C8102E" stroke-width="1.2"/>
+              </svg>
+            </div>
+            <span class="font-display font-extrabold text-xl text-white">Med<span class="text-red-400">Alert</span></span>
+          </a>
+          <p class="text-xs font-bold tracking-[0.16em] text-slate-300 uppercase">Request. Connect. Get Help.</p>
+        </div>
+
+        <!-- Quick Links -->
+        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-300" aria-label="Footer Navigation">
+          <a href="#problem" class="hover:text-white transition-colors">Problem</a>
+          <a href="#features" class="hover:text-white transition-colors">Features</a>
+          <a href="#preview" class="hover:text-white transition-colors">Interactive Preview</a>
+          <a href="#how-it-works" class="hover:text-white transition-colors">How It Works</a>
+          <a href="#why-medalert" class="hover:text-white transition-colors">Why MedAlert</a>
+          <a href="#pricing" class="hover:text-white transition-colors">Pricing</a>
+          <a href="#demo" class="hover:text-white transition-colors">Book Demo</a>
+        </nav>
+      </div>
+
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <p>&copy; 2026 MedAlert. Built for safer campuses.</p>
+        <p>Originating in Zamboanga City, Philippines &bull; Browser-Based Campus Health Support</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- INTERACTIVE JAVASCRIPT LOGIC (Pure Frontend, Zero Dependencies)       -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------------- */
+      /* 1. TOAST NOTIFICATION HELPER                                        */
+      /* ------------------------------------------------------------------- */
+      function showToast(title, message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const colors = {
+          success: 'bg-obsidian text-white border-emerald-500/50',
+          info: 'bg-obsidian text-white border-blue-500/50',
+          warning: 'bg-obsidian text-white border-amber-500/50',
+        };
+        const dotColors = {
+          success: 'bg-emerald-400',
+          info: 'bg-blue-400',
+          warning: 'bg-amber-400',
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-2xl animate-fade-up ${colors[type] || colors.success}`;
+        toast.innerHTML = `
+          <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${dotColors[type] || dotColors.success}"></span>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-white">${escapeHtml(title)}</p>
+            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(message)}</p>
+          </div>
+          <button type="button" class="text-slate-400 hover:text-white text-sm leading-none ml-1" aria-label="Dismiss">&times;</button>
+        `;
+
+        const dismiss = () => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 200);
+        };
+
+        toast.querySelector('button').addEventListener('click', dismiss);
+        container.appendChild(toast);
+        setTimeout(dismiss, 4500);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      /* ------------------------------------------------------------------- */
+      /* 2. MOBILE NAVIGATION MENU TOGGLE                                    */
+      /* ------------------------------------------------------------------- */
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const iconHamburger = document.getElementById('icon-hamburger');
+      const iconClose = document.getElementById('icon-close');
+
+      function toggleMobileMenu(forceClose = false) {
+        const isHidden = mobileMenu.classList.contains('hidden');
+        const shouldOpen = forceClose ? false : isHidden;
+
+        mobileMenu.classList.toggle('hidden', !shouldOpen);
+        iconHamburger.classList.toggle('hidden', shouldOpen);
+        iconClose.classList.toggle('hidden', !shouldOpen);
+        mobileMenuBtn.setAttribute('aria-expanded', String(shouldOpen));
+      }
+
+      mobileMenuBtn.addEventListener('click', () => toggleMobileMenu());
+      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+        link.addEventListener('click', () => toggleMobileMenu(true));
+      });
+
+      /* ------------------------------------------------------------------- */
+      /* 3. HERO LIVE PROGRESS BAR ANIMATION                                 */
+      /* ------------------------------------------------------------------- */
+      const heroStages = [
+        {
+          label: 'Request Received by Clinic',
+          labelClass: 'text-xs font-semibold text-blue-400',
+          eta: 'Triaging',
+          etaClass: 'text-[11px] font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg',
+          width: '8%',
+          steps: [true, false, false],
+        },
+        {
+          label: 'Responder Dispatched',
+          labelClass: 'text-xs font-semibold text-amber-400',
+          eta: 'En Route',
+          etaClass: 'text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg',
+          width: '48%',
+          steps: [true, true, false],
+        },
+        {
+          label: 'Assistance Complete',
+          labelClass: 'text-xs font-semibold text-emerald-400',
+          eta: 'Resolved',
+          etaClass: 'text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg',
+          width: '92%',
+          steps: [true, true, true],
+        },
+      ];
+
+      let heroStageIdx = 1;
+      function updateHeroProgress() {
+        const stage = heroStages[heroStageIdx];
+        const bar = document.getElementById('hero-progress-bar');
+        const label = document.getElementById('hero-status-label');
+        const eta = document.getElementById('hero-eta-badge');
+        if (!bar || !label || !eta) return;
+
+        bar.style.width = stage.width;
+        bar.className = `absolute left-4 top-3.5 h-1 rounded-full transition-all duration-700 ease-in-out ${
+          heroStageIdx === 2 ? 'bg-emerald-500' : 'bg-crimson'
+        }`;
+        label.textContent = stage.label;
+        label.className = stage.labelClass;
+        eta.textContent = stage.eta;
+        eta.className = stage.etaClass;
+
+        stage.steps.forEach((active, i) => {
+          const el = document.getElementById(`hero-step-${i + 1}`);
+          if (!el) return;
+          if (active) {
+            el.className = `w-7 h-7 rounded-full ${
+              heroStageIdx === 2 && i === 2 ? 'bg-emerald-500' : 'bg-crimson'
+            } text-white flex items-center justify-center text-xs font-bold ring-4 ring-obsidian-card transition-colors`;
+          } else {
+            el.className =
+              'w-7 h-7 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold ring-4 ring-obsidian-card transition-colors';
+          }
+        });
+      }
+
+      setInterval(() => {
+        heroStageIdx = (heroStageIdx + 1) % heroStages.length;
+        updateHeroProgress();
+      }, 3600);
+
+      /* ------------------------------------------------------------------- */
+      /* 4. INTERACTIVE 3-TAB PRODUCT PREVIEW STATE & ENGINE                 */
+      /* ------------------------------------------------------------------- */
+      const nurses = [
+        'John Vincent Siamen, RN',
+        'Maria Rhea Ronquillo, RN',
+        'Justine Agot, RN',
+        'Bryle Austen Yu, RN',
+      ];
+
+      let nextCaseNum = 149;
+      let activeQueueFilter = 'all';
+      let selectedDispatchId = 'MA-2026-0148';
+      let selectedNurseCaseId = 'MA-2026-0147';
+
+      const state = {
+        simIssue: 'Illness',
+        simUrgency: 'High',
+        requests: [
+          {
+            id: 'MA-2026-0148',
+            student: 'Ari Santos',
+            studentId: '2024-04112',
+            issue: 'Illness',
+            urgency: 'High',
+            location: 'Science Hall • Lab 2',
+            description: 'Sudden dizziness and shortness of breath during lab session.',
+            status: 'Awaiting Assignment',
+            assignedNurse: null,
+            nurseAccepted: false,
+            checklist: [true, true, false, false],
+            notes: '',
+            time: 'Just now',
+          },
+          {
+            id: 'MA-2026-0147',
+            student: 'Casey Lim',
+            studentId: '2025-01908',
+            issue: 'Injury',
+            urgency: 'Medium',
+            location: 'University Gymnasium',
+            description: 'Twisted right ankle during PE warm-up; needs ice pack and evaluation.',
+            status: 'Assigned',
+            assignedNurse: 'John Vincent Siamen, RN',
+            nurseAccepted: false,
+            checklist: [true, false, false, false],
+            notes: 'Bringing portable first-aid kit and cold compress.',
+            time: '4 mins ago',
+          },
+          {
+            id: 'MA-2026-0146',
+            student: 'Taylor Cruz',
+            studentId: '2023-08821',
+            issue: 'Medication / Supplies',
+            urgency: 'Low',
+            location: 'Student Union • 1st Floor',
+            description: 'Minor paper cut; requesting antiseptic wipe and sterile bandage.',
+            status: 'Awaiting Assignment',
+            assignedNurse: null,
+            nurseAccepted: false,
+            checklist: [false, false, false, false],
+            notes: '',
+            time: '11 mins ago',
+          },
+          {
+            id: 'MA-2026-0145',
+            student: 'Morgan Lee',
+            studentId: '2025-03304',
+            issue: 'Illness',
+            urgency: 'High',
+            location: 'East Wing • Room 104',
+            description: 'Acute asthma flare-up; inhaler administered, monitoring vitals.',
+            status: 'Resolved',
+            assignedNurse: 'Maria Rhea Ronquillo, RN',
+            nurseAccepted: true,
+            checklist: [true, true, true, true],
+            notes: 'Student stabilized and escorted safely to the campus clinic for rest.',
+            time: '26 mins ago',
+          },
+        ],
+      };
+
+      function getUrgencyBadge(level) {
+        if (level === 'High') return 'bg-red-100 text-red-700 border border-red-200';
+        if (level === 'Medium') return 'bg-amber-100 text-amber-800 border border-amber-200';
+        return 'bg-blue-100 text-blue-700 border border-blue-200';
+      }
+
+      function getStatusBadge(status) {
+        if (status === 'Resolved') return 'bg-emerald-100 text-emerald-700 border border-emerald-200';
+        if (status === 'In Progress') return 'bg-blue-100 text-blue-700 border border-blue-200';
+        if (status === 'Assigned') return 'bg-purple-100 text-purple-700 border border-purple-200';
+        return 'bg-amber-100 text-amber-800 border border-amber-200';
+      }
+
+      /* Tab Switching */
+      const tabUrls = {
+        student: 'medalert.campus.edu/request-assistance',
+        dispatch: 'medalert.campus.edu/admin/clinic-dispatch',
+        nurse: 'medalert.campus.edu/nurse/my-assignments',
+      };
+
+      function switchDemoTab(tabName) {
+        document.querySelectorAll('.demo-panel').forEach((p) => p.classList.add('hidden'));
+        const target = document.getElementById(`panel-${tabName}`);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.demo-tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', String(isActive));
+          if (isActive) {
+            btn.className =
+              'demo-tab-btn px-5 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-crimson text-white shadow-glow';
+          } else {
+            btn.className =
+              'demo-tab-btn px-5 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-obsidian-card text-slate-300 hover:text-white border border-obsidian-border';
+          }
+        });
+
+        const urlBar = document.getElementById('demo-url-bar');
+        if (urlBar) urlBar.textContent = tabUrls[tabName] || tabUrls.student;
+
+        if (tabName === 'dispatch') renderDispatch();
+        if (tabName === 'nurse') renderNurseWorkspace();
+      }
+
+      document.querySelectorAll('.demo-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchDemoTab(btn.dataset.tab));
+      });
+
+      /* Tab 1: Student Portal Interactions */
+      document.querySelectorAll('.sim-issue-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.simIssue = btn.dataset.issue;
+          document.querySelectorAll('.sim-issue-btn').forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-crimson bg-crimson-light text-crimson transition-all'
+              : 'sim-issue-btn px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-all';
+          });
+        });
+      });
+
+      document.querySelectorAll('.sim-urgency-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.simUrgency = btn.dataset.urgency;
+          document.querySelectorAll('.sim-urgency-btn').forEach((b) => {
+            const active = b === btn;
+            const level = b.dataset.urgency;
+            if (!active) {
+              b.className =
+                'sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-all';
+            } else if (level === 'High') {
+              b.className =
+                'sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border-2 border-red-600 bg-red-50 text-red-700 transition-all';
+            } else if (level === 'Medium') {
+              b.className =
+                'sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border-2 border-amber-500 bg-amber-50 text-amber-800 transition-all';
+            } else {
+              b.className =
+                'sim-urgency-btn px-3 py-2.5 rounded-xl text-xs font-bold border-2 border-blue-600 bg-blue-50 text-blue-700 transition-all';
+            }
+          });
+        });
+      });
+
+      document.querySelectorAll('.quick-loc').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('sim-location').value = btn.textContent.trim();
+        });
+      });
+
+      document.getElementById('sim-student-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('sim-name').value.trim();
+        const studentId = document.getElementById('sim-id').value.trim();
+        const location = document.getElementById('sim-location').value.trim();
+        const description = document.getElementById('sim-desc').value.trim();
+
+        if (!name || !studentId || !location || !description) {
+          showToast('Missing Details', 'Please fill out all required student request fields.', 'warning');
+          return;
+        }
+
+        const newId = `MA-2026-0${nextCaseNum++}`;
+        const newReq = {
+          id: newId,
+          student: name,
+          studentId,
+          issue: state.simIssue,
+          urgency: state.simUrgency,
+          location,
+          description,
+          status: 'Awaiting Assignment',
+          assignedNurse: null,
+          nurseAccepted: false,
+          checklist: [false, false, false, false],
+          notes: '',
+          time: 'Just now',
+        };
+
+        state.requests.unshift(newReq);
+        selectedDispatchId = newId;
+        updateTabBadges();
+        renderDispatch();
+
+        showToast(
+          `Request ${newId} Submitted!`,
+          `${name} (${state.simUrgency} Priority) added to Clinic Admin Dispatch.`,
+          'success'
+        );
+
+        // Smoothly switch to Tab 2 so visitor immediately sees their request in the live queue
+        setTimeout(() => switchDemoTab('dispatch'), 450);
+      });
+
+      /* Tab 2: Clinic Admin Dispatch Rendering & Actions */
+      document.querySelectorAll('.q-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeQueueFilter = btn.dataset.filter;
+          document.querySelectorAll('.q-filter-btn').forEach((b) => {
+            b.className =
+              b === btn
+                ? 'q-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-crimson text-white'
+                : 'q-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200';
+          });
+          renderDispatch();
+        });
+      });
+
+      function updateTabBadges() {
+        const awaitingCount = state.requests.filter((r) => r.status === 'Awaiting Assignment').length;
+        const assignedCount = state.requests.filter((r) => r.status === 'Assigned' || r.status === 'In Progress').length;
+        document.getElementById('tab-badge-pending').textContent = awaitingCount;
+        document.getElementById('tab-badge-assigned').textContent = assignedCount;
+      }
+
+      function renderDispatch() {
+        const total = state.requests.length;
+        const urgent = state.requests.filter((r) => r.urgency === 'High' && r.status !== 'Resolved').length;
+        const awaiting = state.requests.filter((r) => r.status === 'Awaiting Assignment').length;
+        const active = state.requests.filter((r) => r.status === 'Assigned' || r.status === 'In Progress').length;
+
+        document.getElementById('kpi-total').textContent = total;
+        document.getElementById('kpi-urgent').textContent = urgent;
+        document.getElementById('kpi-awaiting').textContent = awaiting;
+        document.getElementById('kpi-active').textContent = active;
+        updateTabBadges();
+
+        // Filter and sort queue (High -> Medium -> Low)
+        const priorityRank = { High: 3, Medium: 2, Low: 1 };
+        const filtered = state.requests
+          .filter((r) => {
+            if (activeQueueFilter === 'High') return r.urgency === 'High';
+            if (activeQueueFilter === 'Awaiting') return r.status === 'Awaiting Assignment';
+            return true;
+          })
+          .sort((a, b) => {
+            if (a.status === 'Resolved' && b.status !== 'Resolved') return 1;
+            if (b.status === 'Resolved' && a.status !== 'Resolved') return -1;
+            return priorityRank[b.urgency] - priorityRank[a.urgency];
+          });
+
+        const queueList = document.getElementById('dispatch-queue-list');
+        if (filtered.length === 0) {
+          queueList.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">No requests match this filter.</div>`;
+        } else {
+          if (!filtered.some((r) => r.id === selectedDispatchId)) {
+            selectedDispatchId = filtered[0].id;
+          }
+
+          queueList.innerHTML = filtered
+            .map((req) => {
+              const isSelected = req.id === selectedDispatchId;
+              return `
+                <button type="button" data-req-id="${req.id}"
+                  class="queue-item-btn w-full text-left p-3.5 rounded-xl border transition-all ${
+                    isSelected
+                      ? 'border-crimson bg-crimson-light/60 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] font-semibold text-slate-500">${escapeHtml(req.id)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${getUrgencyBadge(req.urgency)}">${escapeHtml(req.urgency)}</span>
+                  </div>
+                  <p class="font-display font-bold text-sm text-obsidian mt-1">${escapeHtml(req.student)}</p>
+                  <div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-500">
+                    <span class="truncate">${escapeHtml(req.location)}</span>
+                    <span class="shrink-0 font-semibold ${req.status === 'Resolved' ? 'text-emerald-600' : req.status === 'Awaiting Assignment' ? 'text-amber-600' : 'text-blue-600'}">${escapeHtml(req.status)}</span>
+                  </div>
+                </button>
+              `;
+            })
+            .join('');
+
+          queueList.querySelectorAll('.queue-item-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              selectedDispatchId = btn.dataset.reqId;
+              renderDispatch();
+            });
+          });
+        }
+
+        // Render Selected Request Detail Inspector
+        const selected = state.requests.find((r) => r.id === selectedDispatchId);
+        const detailContainer = document.getElementById('dispatch-detail-content');
+        if (!selected) {
+          detailContainer.innerHTML = `<p class="text-sm text-slate-500 py-10 text-center">Select a request from the queue to view details.</p>`;
+          return;
+        }
+
+        const nurseOptions = nurses
+          .map(
+            (n) =>
+              `<option value="${escapeHtml(n)}" ${selected.assignedNurse === n ? 'selected' : ''}>${escapeHtml(n)} — Campus Nurse</option>`
+          )
+          .join('');
+
+        detailContainer.innerHTML = `
+          <div>
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-crimson">${escapeHtml(selected.id)}</span>
+                  <span class="text-xs text-slate-400">&bull; ${escapeHtml(selected.time)}</span>
+                </div>
+                <h4 class="font-display font-extrabold text-xl text-obsidian mt-1">${escapeHtml(selected.student)}</h4>
+                <p class="text-xs text-slate-500">Student ID: <span class="font-mono">${escapeHtml(selected.studentId)}</span> &bull; Type: ${escapeHtml(selected.issue)}</p>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${getStatusBadge(selected.status)}">${escapeHtml(selected.status)}</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5">
+              <div class="p-3.5 rounded-xl bg-slatebg border border-slate-200/70">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Campus Location</p>
+                <p class="text-sm font-bold text-obsidian mt-1">${escapeHtml(selected.location)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slatebg border border-slate-200/70">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Urgency Assessment</p>
+                <div class="mt-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${getUrgencyBadge(selected.urgency)}">${escapeHtml(selected.urgency)} Priority</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Reported Concern</p>
+              <p class="text-sm text-slate-700 leading-relaxed bg-slatebg p-3.5 rounded-xl border border-slate-200/70">${escapeHtml(selected.description)}</p>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 space-y-3">
+            <label for="dispatch-nurse-select" class="block text-xs font-bold text-slate-700">Assign Responder</label>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <select id="dispatch-nurse-select" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" ${selected.status === 'Resolved' ? 'disabled' : ''}>
+                ${nurseOptions}
+              </select>
+              <button type="button" id="btn-assign-nurse" ${selected.status === 'Resolved' ? 'disabled' : ''}
+                class="px-5 py-2.5 rounded-xl bg-crimson hover:bg-crimson-hover disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all shadow-sm">
+                ${selected.assignedNurse ? 'Update Assignment' : 'Assign to Nurse'}
+              </button>
+            </div>
+            ${
+              selected.assignedNurse
+                ? `<div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 text-xs">
+                     <span class="text-emerald-800 font-medium">Assigned to <strong>${escapeHtml(selected.assignedNurse)}</strong></span>
+                     <button type="button" id="btn-jump-nurse" class="font-bold text-crimson hover:underline">Open Nurse View &rarr;</button>
+                   </div>`
+                : `<p class="text-xs text-slate-500">Assignment immediately appears in the Nurse Assignment View tab.</p>`
+            }
+          </div>
+        `;
+
+        const assignBtn = document.getElementById('btn-assign-nurse');
+        if (assignBtn) {
+          assignBtn.addEventListener('click', () => {
+            const chosenNurse = document.getElementById('dispatch-nurse-select').value;
+            selected.assignedNurse = chosenNurse;
+            if (selected.status === 'Awaiting Assignment') {
+              selected.status = 'Assigned';
+            }
+            selectedNurseCaseId = selected.id;
+            renderDispatch();
+            showToast(
+              'Nurse Dispatched',
+              `${chosenNurse} assigned to ${selected.student} (${selected.location}).`,
+              'success'
+            );
+          });
+        }
+
+        const jumpBtn = document.getElementById('btn-jump-nurse');
+        if (jumpBtn) {
+          jumpBtn.addEventListener('click', () => {
+            selectedNurseCaseId = selected.id;
+            switchDemoTab('nurse');
+          });
+        }
+      }
+
+      /* Tab 3: Nurse Assignment View Rendering & Actions */
+      const checklistLabels = [
+        'Review reported symptoms & urgency',
+        'Confirm exact campus building & room',
+        'Accept assignment & dispatch kit',
+        'Update clinic status upon completion',
+      ];
+
+      function renderNurseWorkspace() {
+        const assignedCases = state.requests.filter((r) => r.assignedNurse !== null);
+        const selectEl = document.getElementById('nurse-case-select');
+        const bodyEl = document.getElementById('nurse-workspace-body');
+
+        if (assignedCases.length === 0) {
+          selectEl.innerHTML = `<option>No assigned cases</option>`;
+          bodyEl.innerHTML = `
+            <div class="lg:col-span-12 bg-white rounded-2xl border border-slate-200 p-10 text-center">
+              <p class="font-display font-bold text-lg text-obsidian">No cases currently assigned.</p>
+              <p class="text-sm text-slate-500 mt-1">Go to Clinic Admin Dispatch to assign a nurse to an incoming student request.</p>
+            </div>
+          `;
+          return;
+        }
+
+        if (!assignedCases.some((c) => c.id === selectedNurseCaseId)) {
+          selectedNurseCaseId = assignedCases[0].id;
+        }
+
+        selectEl.innerHTML = assignedCases
+          .map(
+            (c) =>
+              `<option value="${escapeHtml(c.id)}" ${c.id === selectedNurseCaseId ? 'selected' : ''}>${escapeHtml(c.id)} — ${escapeHtml(c.student)} (${escapeHtml(c.status)})</option>`
+          )
+          .join('');
+
+        const activeCase = assignedCases.find((c) => c.id === selectedNurseCaseId);
+        const isResolved = activeCase.status === 'Resolved';
+        const isInProgress = activeCase.status === 'In Progress';
+
+        bodyEl.innerHTML = `
+          <!-- Left: Case Details & Location Card -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <p class="text-xs font-mono font-bold text-crimson">${escapeHtml(activeCase.id)}</p>
+                <h4 class="font-display font-extrabold text-2xl text-obsidian mt-0.5">${escapeHtml(activeCase.student)}</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Student ID: <span class="font-mono">${escapeHtml(activeCase.studentId)}</span> &bull; Assigned: <strong>${escapeHtml(activeCase.assignedNurse)}</strong></p>
+              </div>
+              <div class="flex flex-col items-end gap-1.5">
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${getStatusBadge(activeCase.status)}">${escapeHtml(activeCase.status)}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${getUrgencyBadge(activeCase.urgency)}">${escapeHtml(activeCase.urgency)} Priority</span>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Reported Concern</p>
+              <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(activeCase.description)}</p>
+            </div>
+
+            <!-- Stylized Campus Location Card -->
+            <div class="rounded-xl border border-crimson/20 bg-crimson-light/50 p-4 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-crimson text-white flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-crimson">Confirmed Campus Location</p>
+                  <p class="font-display font-bold text-base text-obsidian">${escapeHtml(activeCase.location)}</p>
+                </div>
+              </div>
+              <span class="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-white border border-crimson/20 text-[11px] font-bold text-crimson uppercase">Campus Pin</span>
+            </div>
+
+            <!-- Clinical Notes -->
+            <div>
+              <label for="nurse-notes-input" class="block text-xs font-bold text-slate-700 mb-1.5">Clinical / Response Notes</label>
+              <input id="nurse-notes-input" type="text" value="${escapeHtml(activeCase.notes)}" placeholder="Add vitals, supplies brought, or clinic handoff notes..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson/30 focus:border-crimson" />
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              ${
+                !isInProgress && !isResolved
+                  ? `<button type="button" id="btn-nurse-accept" class="px-5 py-3 rounded-xl bg-crimson hover:bg-crimson-hover text-white text-sm font-semibold shadow-sm transition-all">
+                       Accept &amp; Start Response
+                     </button>`
+                  : ''
+              }
+              ${
+                isInProgress
+                  ? `<button type="button" id="btn-nurse-complete" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-all">
+                       Mark Assistance Completed
+                     </button>`
+                  : ''
+              }
+              ${
+                isResolved
+                  ? `<div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-bold">
+                       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                       Case Resolved &amp; Logged to History
+                     </div>`
+                  : ''
+              }
+            </div>
+          </div>
+
+          <!-- Right: Pre-Response Checklist -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <h4 class="font-display font-bold text-base text-obsidian">Before you respond</h4>
+              <p class="text-xs text-slate-500 mt-1 mb-5">Follow campus clinic protocols and check off each step as you coordinate care.</p>
+
+              <div class="space-y-3">
+                ${checklistLabels
+                  .map(
+                    (label, idx) => `
+                    <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                      activeCase.checklist[idx]
+                        ? 'bg-emerald-50/70 border-emerald-200 text-obsidian'
+                        : 'bg-slatebg border-slate-200/80 text-slate-600 hover:bg-slate-100'
+                    }">
+                      <input type="checkbox" data-check-idx="${idx}" class="nurse-check-input w-4 h-4 accent-crimson rounded" ${
+                        activeCase.checklist[idx] ? 'checked' : ''
+                      } />
+                      <span class="text-xs sm:text-sm font-medium ${activeCase.checklist[idx] ? 'line-through text-slate-500' : ''}">${escapeHtml(label)}</span>
+                    </label>
+                  `
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="mt-6 rounded-xl bg-amber-50 border border-amber-200 p-4">
+              <p class="text-xs font-bold text-amber-900">Campus Clinic Protocol</p>
+              <p class="text-[11px] text-amber-800 mt-1 leading-relaxed">
+                Always verify student identification upon arrival and escalate severe emergencies to local EMS immediately.
+              </p>
+            </div>
+          </div>
+        `;
+
+        // Wire up checklist checkboxes
+        bodyEl.querySelectorAll('.nurse-check-input').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const idx = Number(cb.dataset.checkIdx);
+            activeCase.checklist[idx] = cb.checked;
+            renderNurseWorkspace();
+          });
+        });
+
+        // Wire up notes saving
+        const notesInput = document.getElementById('nurse-notes-input');
+        if (notesInput) {
+          notesInput.addEventListener('input', (e) => {
+            activeCase.notes = e.target.value;
+          });
+        }
+
+        // Wire up Accept button
+        const acceptBtn = document.getElementById('btn-nurse-accept');
+        if (acceptBtn) {
+          acceptBtn.addEventListener('click', () => {
+            activeCase.status = 'In Progress';
+            activeCase.nurseAccepted = true;
+            activeCase.checklist[0] = true;
+            activeCase.checklist[1] = true;
+            activeCase.checklist[2] = true;
+            updateTabBadges();
+            renderNurseWorkspace();
+            showToast('Response Started', `${activeCase.assignedNurse} is en route to ${activeCase.location}.`, 'info');
+          });
+        }
+
+        // Wire up Mark Completed button
+        const completeBtn = document.getElementById('btn-nurse-complete');
+        if (completeBtn) {
+          completeBtn.addEventListener('click', () => {
+            activeCase.status = 'Resolved';
+            activeCase.checklist = [true, true, true, true];
+            updateTabBadges();
+            renderNurseWorkspace();
+            showToast('Assistance Completed', `Case ${activeCase.id} marked as Resolved and logged.`, 'success');
+          });
+        }
+      }
+
+      document.getElementById('nurse-case-select').addEventListener('change', (e) => {
+        selectedNurseCaseId = e.target.value;
+        renderNurseWorkspace();
+      });
+
+      // Initialize preview badges
+      updateTabBadges();
+
+      /* ------------------------------------------------------------------- */
+      /* 5. PRICING PLAN SELECTION -> SCROLL TO DEMO FORM                    */
+      /* ------------------------------------------------------------------- */
+      let chosenPlan = '';
+      document.querySelectorAll('.select-plan-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          chosenPlan = btn.dataset.selectPlan;
+          const pill = document.getElementById('selected-plan-pill');
+          if (pill) {
+            pill.textContent = chosenPlan;
+            pill.classList.remove('hidden');
+          }
+          const msgBox = document.getElementById('demo-message');
+          if (msgBox && !msgBox.value.trim()) {
+            msgBox.value = `Interested in the ${chosenPlan} for our campus clinic.`;
+          }
+          document.getElementById('demo').scrollIntoView({ behavior: 'smooth' });
+          document.getElementById('demo-name').focus({ preventScroll: true });
+        });
+      });
+
+      /* ------------------------------------------------------------------- */
+      /* 6. DEMO REQUEST FORM VALIDATION & SUBMISSION                        */
+      /* ------------------------------------------------------------------- */
+      const demoForm = document.getElementById('demo-request-form');
+      const demoError = document.getElementById('demo-form-error');
+      const demoSuccess = document.getElementById('demo-form-success');
+      const demoSuccessSummary = document.getElementById('demo-success-summary');
+
+      demoForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        demoError.classList.add('hidden');
+
+        const name = document.getElementById('demo-name').value.trim();
+        const email = document.getElementById('demo-email').value.trim();
+        const school = document.getElementById('demo-school').value.trim();
+        const role = document.getElementById('demo-role').value;
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!name || !email || !school || !role) {
+          demoError.textContent = 'Please complete all required fields marked with an asterisk (*).';
+          demoError.classList.remove('hidden');
+          return;
+        }
+        if (!emailPattern.test(email)) {
+          demoError.textContent = 'Please enter a valid institutional email address.';
+          demoError.classList.remove('hidden');
+          return;
+        }
+
+        const planNote = chosenPlan ? ` regarding the ${chosenPlan}` : '';
+        demoSuccessSummary.textContent = `Thank you, ${name} (${role} at ${school}). We have received your campus demo inquiry${planNote} and will reach out to ${email} within 1 business day.`;
+
+        demoForm.classList.add('hidden');
+        demoSuccess.classList.remove('hidden');
+
+        showToast('Demo Request Sent', `We'll contact ${email} shortly to schedule your walkthrough.`, 'success');
+      });
+
+      document.getElementById('demo-reset-btn').addEventListener('click', () => {
+        demoForm.reset();
+        demoSuccess.classList.add('hidden');
+        demoForm.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
