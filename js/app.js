@@ -431,11 +431,10 @@
               <div>
                 <strong style="color:var(--primary);font-size:1.05rem;display:block;">Life-Threatening Emergency?</strong>
                 <p class="small" style="color:#7F1D1D;margin:0.35rem 0 0.85rem;line-height:1.5;">
-                  If a person is unconscious, unresponsive, choking, or in cardiac arrest, dial 911 immediately or contact Campus Police dispatch directly.
+                  If a person is unconscious, unresponsive, choking, or needs immediate medical care, contact the Campus Health Clinic directly.
                 </p>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                  <a class="btn btn-danger btn-sm" href="tel:911">${icon('phone', '', 14)} Dial 911</a>
-                  <a class="btn btn-outline btn-sm" style="background:white;" href="tel:5550199">Campus Police: (555) 0199</a>
+                  <a class="btn btn-danger btn-sm" href="tel:5550144">${icon('phone', '', 14)} Contact Campus Health Clinic: (555) 0144</a>
                 </div>
               </div>
             </div>
