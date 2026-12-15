@@ -42,7 +42,6 @@
     const main = document.getElementById('app-main');
     if (!main) return;
 
-    const last = Store.getLastRequest();
     const metrics = Store.getMetrics();
 
     main.innerHTML = `
@@ -76,66 +75,40 @@
           </div>
         </section>
 
-        <!-- Active / Last Request Status Card -->
-        <section class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
-            <h2 style="margin:0;">Current Response Status</h2>
-            ${last ? UI.badge(last.status) : '<span class="badge" style="background:var(--gray-100);color:var(--gray-600);border:1px solid var(--gray-300);">0</span>'}
+        <!-- Track Request Lookup Card (Details only shown on Track Request page) -->
+        <section class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:1.15rem;">
+          <div>
+            <div class="eyebrow">Request Progress Lookup</div>
+            <h2 style="margin:0.25rem 0 0.4rem;">Track Your Medical Request</h2>
+            <p class="small muted" style="margin:0 0 1rem;line-height:1.5;">
+              Submitted a request? Enter your assigned tracking code to view live nurse triage, responder ETA, and step-by-step progress.
+            </p>
+
+            <form id="homeTrackForm" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.15rem;">
+              <input id="homeTrackCode" placeholder="Enter assigned code (e.g. MA-2026-1051)" style="flex:1;min-width:190px;font-family:monospace;font-weight:600;" required>
+              <button type="submit" class="btn btn-primary btn-sm">${icon('search', '', 14)} Track Progress</button>
+            </form>
+
+            <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;padding:1rem;display:flex;flex-direction:column;gap:0.65rem;font-size:0.84rem;">
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <span style="width:22px;height:22px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-weight:800;font-size:0.74rem;display:grid;place-items:center;flex-shrink:0;">1</span>
+                <span><strong>Submit Request:</strong> Receive an assigned code immediately after intake.</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <span style="width:22px;height:22px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-weight:800;font-size:0.74rem;display:grid;place-items:center;flex-shrink:0;">2</span>
+                <span><strong>Nurse Triage:</strong> On-duty clinic staff reviews symptoms and assigns a responder.</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <span style="width:22px;height:22px;border-radius:50%;background:var(--green-bg);color:var(--green);font-weight:800;font-size:0.74rem;display:grid;place-items:center;flex-shrink:0;">3</span>
+                <span><strong>Live Tracking:</strong> View full timeline &amp; ETA anytime on the Track Request page.</span>
+              </div>
+            </div>
           </div>
 
-          ${last ? `
-            <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;padding:1rem;margin-bottom:1rem;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="rid">${h(last.id)}</span>
-                ${UI.urgencyBadge(last.urgency)}
-              </div>
-              <h3 style="margin:0.4rem 0 0.2rem;font-size:1.1rem;color:var(--navy);">${h(last.issue)}</h3>
-              <p class="small muted" style="margin:0;display:flex;align-items:center;gap:0.35rem;">${icon('location', '', 14)} ${h(last.location)}</p>
-              ${last.needed_items ? `
-                <p class="small" style="margin:0.4rem 0 0;color:var(--primary);font-weight:600;display:flex;align-items:center;gap:0.35rem;">
-                  ${icon('package', '', 13)} Requested: ${h(last.needed_items)}
-                </p>
-              ` : ''}
-              ${last.assigned_to ? `
-                <div style="margin-top:0.6rem;padding-top:0.6rem;border-top:1px dashed var(--gray-300);font-size:0.82rem;">
-                  <strong>Assigned:</strong> ${h(last.assigned_to)}
-                  ${last.eta ? `<span class="badge info" style="margin-left:0.4rem;">ETA: ${h(last.eta)}</span>` : ''}
-                </div>
-              ` : ''}
-            </div>
-
-            <div class="timeline">
-              ${last.timeline.map(step => `
-                <div class="step ${step.done ? 'done' : ''}">
-                  <span class="dot"></span>
-                  <div>
-                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;">
-                      <strong style="font-size:0.88rem;color:var(--navy);">${h(step.title)}</strong>
-                      <span class="step-time">${h(step.time)}</span>
-                    </div>
-                    <p>${h(step.desc)}</p>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-
-            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1.25rem;">
-              <a class="btn btn-primary btn-sm" href="track.html?code=${encodeURIComponent(last.id)}">
-                ${icon('search', '', 14)} Track Progress
-              </a>
-              <button type="button" class="btn btn-light btn-sm" onclick="showRequestModal('${h(last.id)}')">
-                ${icon('eye', '', 15)} View All Info
-              </button>
-              <a class="btn btn-outline btn-sm" href="history.html">All Past Requests</a>
-            </div>
-          ` : `
-            <div style="text-align:center;padding:2.5rem 1rem;color:var(--gray-500);">
-              <div style="margin-bottom:0.75rem;color:var(--gray-400);display:flex;justify-content:center;">${icon('clipboard', '', 44)}</div>
-              <p style="font-weight:700;color:var(--navy);margin-bottom:0.25rem;font-size:1.05rem;">No Active Requests (0)</p>
-              <p class="small muted" style="margin-bottom:1.25rem;">There are currently no active emergency or medical incidents logged.</p>
-              <a class="btn btn-primary btn-sm" href="form.html">${icon('plus', '', 15)} Submit a new request</a>
-            </div>
-          `}
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;padding-top:0.75rem;border-top:1px solid var(--gray-100);">
+            <a class="btn btn-outline btn-sm" href="track.html">${icon('search', '', 14)} Open Track Request</a>
+            <a class="btn btn-outline btn-sm" href="history.html">${icon('list', '', 14)} Request History</a>
+          </div>
         </section>
       </div>
 
@@ -206,6 +179,17 @@
         </div>
       </div>
     `;
+
+    const homeTrackForm = document.getElementById('homeTrackForm');
+    if (homeTrackForm) {
+      homeTrackForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const code = (document.getElementById('homeTrackCode').value || '').trim();
+        if (code) {
+          global.location.href = `track.html?code=${encodeURIComponent(code)}`;
+        }
+      });
+    }
   }
 
   // =========================================================================
@@ -1683,8 +1667,7 @@
     if (!main) return;
 
     const allReqs = Store.getRequests();
-    const defaultLast = Store.getLastRequest();
-    const activeCode = (trackCode || '').trim() || (defaultLast ? defaultLast.id : '');
+    const activeCode = (trackCode || '').trim();
     const found = activeCode ? Store.getRequestByCode(activeCode) : null;
 
     let progressPct = 0;
@@ -1868,9 +1851,11 @@
       ` : `
         <section class="card" style="text-align:center;padding:3rem 1.5rem;">
           <div style="margin-bottom:0.75rem;color:var(--gray-400);display:flex;justify-content:center;">${icon('search', '', 42)}</div>
-          <h2 style="margin:0 0 0.35rem;">No Request Found${activeCode ? ` for "${h(activeCode)}"` : ''}</h2>
+          <h2 style="margin:0 0 0.35rem;">${activeCode ? `No Request Found for "${h(activeCode)}"` : 'Enter Your Assigned Tracking Code'}</h2>
           <p class="muted small" style="max-width:460px;margin:0 auto 1.25rem;">
-            Double-check the assigned code from your submission confirmation screen (for example <strong style="font-family:monospace;">MA-2026-1051</strong>), or submit a new request.
+            ${activeCode
+              ? 'Double-check the assigned code from your submission confirmation screen (for example <strong style="font-family:monospace;">MA-2026-1051</strong>), or submit a new request.'
+              : 'Enter the assigned code provided when you submitted your medical assistance request (or select a sample code above) to view live progress.'}
           </p>
           <a class="btn btn-primary btn-sm" href="form.html">${icon('plus', '', 14)} Submit Medical Request</a>
         </section>
