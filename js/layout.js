@@ -353,16 +353,6 @@
               </div>
               <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;padding:1rem;display:flex;justify-content:space-between;align-items:center;">
                 <div>
-                  <strong style="color:var(--navy);font-size:1.05rem;">Campus Police &amp; Safety</strong>
-                  <div class="small muted">On-campus rapid squad (555) 0199</div>
-                </div>
-                <div style="display:flex;gap:0.35rem;">
-                  <button type="button" class="btn btn-outline btn-sm" onclick="copyToClipboard('(555) 0199')">${icon('clipboard', '', 14)} Copy</button>
-                  <a class="btn btn-dark btn-sm" href="tel:5550199">${icon('phone', '', 14)} Call</a>
-                </div>
-              </div>
-              <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;padding:1rem;display:flex;justify-content:space-between;align-items:center;">
-                <div>
                   <strong style="color:var(--primary);font-size:1.05rem;">Student Health Center</strong>
                   <div class="small muted">Registered Nurse Triage (555) 0144</div>
                 </div>

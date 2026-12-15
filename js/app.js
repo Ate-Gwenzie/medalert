@@ -42,8 +42,6 @@
     const main = document.getElementById('app-main');
     if (!main) return;
 
-    const metrics = Store.getMetrics();
-
     main.innerHTML = `
       <div class="page-head">
         <div>
@@ -76,7 +74,7 @@
         </section>
 
         <!-- Track Request Lookup Card (Details only shown on Track Request page) -->
-        <section class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:1.15rem;">
+        <section class="card" style="display:flex;flex-direction:column;gap:1.15rem;">
           <div>
             <div class="eyebrow">Request Progress Lookup</div>
             <h2 style="margin:0.25rem 0 0.4rem;">Track Your Medical Request</h2>
@@ -103,11 +101,6 @@
                 <span><strong>Live Tracking:</strong> View full timeline &amp; ETA anytime on the Track Request page.</span>
               </div>
             </div>
-          </div>
-
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;padding-top:0.75rem;border-top:1px solid var(--gray-100);">
-            <a class="btn btn-outline btn-sm" href="track.html">${icon('search', '', 14)} Open Track Request</a>
-            <a class="btn btn-outline btn-sm" href="history.html">${icon('list', '', 14)} Request History</a>
           </div>
         </section>
       </div>
@@ -137,13 +130,6 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;">
           <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:1.25rem;">
             <div>
-              <strong style="display:block;font-size:1rem;color:var(--navy);">Campus Police &amp; Security</strong>
-              <span class="small muted">24/7 Security Dispatch &amp; Rapid Escort</span>
-            </div>
-            <a class="btn btn-danger btn-sm" href="tel:5550199">${icon('phone', '', 14)} (555) 0199</a>
-          </div>
-          <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:1.25rem;">
-            <div>
               <strong style="display:block;font-size:1rem;color:var(--navy);">Student Health Center</strong>
               <span class="small muted">Clinic Triage &amp; Registered Nurse Desk</span>
             </div>
@@ -156,26 +142,6 @@
             </div>
             <a class="btn btn-outline btn-sm" href="tel:5550188">${icon('phone', '', 14)} (555) 0188</a>
           </div>
-        </div>
-      </div>
-
-      <!-- Stats overview -->
-      <div class="stats">
-        <div class="stat" onclick="location.href='history.html'">
-          <strong>${metrics.total}</strong>
-          <span>Total Logged Requests</span>
-        </div>
-        <div class="stat" onclick="location.href='history.html?filter=ongoing'">
-          <strong style="color:${metrics.active > 0 ? 'var(--amber)' : 'inherit'};">${metrics.active}</strong>
-          <span>Active &amp; En Route</span>
-        </div>
-        <div class="stat" onclick="location.href='history.html?filter=completed'">
-          <strong style="color:var(--green);">${metrics.completed}</strong>
-          <span>Resolved Incidents</span>
-        </div>
-        <div class="stat" onclick="openEmergencyModal()">
-          <strong style="color:var(--primary);">24/7</strong>
-          <span>Clinic Triage Active</span>
         </div>
       </div>
     `;
