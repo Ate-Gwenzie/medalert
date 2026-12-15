@@ -312,8 +312,12 @@
                   <option value="Pain">Severe Pain / Acute Discomfort</option>
                   <option value="Breathing concern">Breathing concern / Asthma attack</option>
                   <option value="Allergic reaction">Allergic reaction / Swelling</option>
-                  <option value="Other">Other Medical Issue</option>
+                  <option value="Other">Other Medical Issue (Specify)...</option>
                 </select>
+                <div id="issueOtherWrap" style="display:none;gap:0.45rem;align-items:center;">
+                  <input id="issue_other" name="issue_other" placeholder="Specify exact medical concern (e.g. Nosebleed, Migraine, Fever)..." style="flex:1;">
+                  <button type="button" id="issueResetBtn" class="btn btn-outline btn-sm" title="Back to concern dropdown">&larr; List</button>
+                </div>
                 <div class="chips">
                   <span class="chip" onclick="quickSelectConcern('Breathing concern', 'High', 'Shortness of breath and wheezing.')">${icon('lungs', '', 14)} Asthma Flare</span>
                   <span class="chip" onclick="quickSelectConcern('Injury', 'Medium', 'Sprained ankle with severe swelling.')">${icon('bandage', '', 14)} Sprained Ankle</span>
@@ -512,7 +516,7 @@
         if (!document.getElementById('last_name').value.trim()) errs.push('Please enter the patient last name.');
         if (!document.getElementById('student_phone').value.trim()) errs.push('Please enter a contact phone number.');
       } else if (stepNum === 2) {
-        if (!document.getElementById('issue').value.trim()) errs.push('Please select a primary concern type.');
+        if (!UI.getSelectOrOtherValue('issue', 'issue_other')) errs.push('Please select or specify a primary medical concern.');
         if (!document.getElementById('location').value.trim()) errs.push('Please enter your exact campus location.');
       }
       return errs;
@@ -527,7 +531,7 @@
         document.getElementById('last_name').value
       ) || 'Not entered';
       const phone = document.getElementById('student_phone').value.trim() || 'Not entered';
-      const issue = document.getElementById('issue').value.trim() || 'Not selected';
+      const issue = UI.getSelectOrOtherValue('issue', 'issue_other') || 'Not selected';
       const loc = document.getElementById('location').value.trim() || 'Not entered';
       box.innerHTML = `
         <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--gray-500);margin-bottom:0.45rem;">Request Summary</div>
@@ -566,6 +570,8 @@
       if (targetStep === 3) global.updateFormReview();
     };
 
+    UI.bindOtherSelect('issue', 'issueOtherWrap', 'issue_other', 'issueResetBtn', 'Other', '');
+
     const form = document.getElementById('medicalRequestForm');
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -588,7 +594,7 @@
         document.getElementById('last_name').value
       );
       const studentPhone = document.getElementById('student_phone').value.trim();
-      const issue = document.getElementById('issue').value.trim();
+      const issue = UI.getSelectOrOtherValue('issue', 'issue_other');
       const location = document.getElementById('location').value.trim();
       const symptoms = document.getElementById('symptoms').value.trim();
       const neededItems = document.getElementById('needed_items').value.trim();
@@ -1655,9 +1661,8 @@
   };
 
   global.quickSelectConcern = function (issue, urgency, symptoms) {
-    const issueEl = document.getElementById('issue');
+    UI.setSelectOrOtherValue('issue', 'issueOtherWrap', 'issue_other', issue);
     const symptomsEl = document.getElementById('symptoms');
-    if (issueEl) issueEl.value = issue;
     if (symptomsEl) symptomsEl.value = symptoms;
     global.selectUrgency(urgency);
   };
@@ -1692,7 +1697,7 @@
       document.getElementById('middle_initial').value = 'A.';
       document.getElementById('last_name').value = 'Miller';
       document.getElementById('student_phone').value = '(555) 723-9941';
-      document.getElementById('issue').value = 'Breathing concern';
+      UI.setSelectOrOtherValue('issue', 'issueOtherWrap', 'issue_other', 'Breathing concern');
       document.getElementById('location').value = 'Science Complex • 3rd Floor Lab 302';
       document.getElementById('symptoms').value = 'Experiencing sudden shortness of breath and wheezing after chemical lab. Inhaler is in dormitory.';
       document.getElementById('needed_items').value = 'Asthma Inhaler / Nebulizer, Portable Oxygen Kit';
@@ -1703,7 +1708,7 @@
       document.getElementById('middle_initial').value = '';
       document.getElementById('last_name').value = 'Brooks';
       document.getElementById('student_phone').value = '(555) 431-8890';
-      document.getElementById('issue').value = 'Injury';
+      UI.setSelectOrOtherValue('issue', 'issueOtherWrap', 'issue_other', 'Injury');
       document.getElementById('location').value = 'Campus Recreation • Gymnasium Court B';
       document.getElementById('symptoms').value = 'Severe ankle sprain from landing awkwardly. Ankle is rapidly swelling and unable to bear any weight.';
       document.getElementById('needed_items').value = 'Ice Pack / Cold Compress, Wheelchair / Crutches';

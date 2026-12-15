@@ -507,6 +507,10 @@
                     <option value="Immediate Medical Assistance">Immediate Medical Assistance</option>
                     <option value="Other">Other</option>
                   </select>
+                  <div id="editReqIssueOtherWrap" style="display:none;gap:0.4rem;align-items:center;">
+                    <input id="editReqIssueOther" placeholder="Specify medical concern..." style="flex:1;">
+                    <button type="button" id="editReqIssueResetBtn" class="btn btn-outline btn-sm" title="Back to dropdown">&larr; List</button>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="editReqUrgency">Urgency</label>
@@ -577,6 +581,10 @@
                   <option value="Transported by friend / family">Transported by friend / family</option>
                   <option value="Other">Other</option>
                 </select>
+                <div id="cancelReasonOtherWrap" style="display:none;gap:0.4rem;align-items:center;">
+                  <input id="cancelReasonOther" placeholder="Specify reason for cancellation..." style="flex:1;">
+                  <button type="button" id="cancelReasonResetBtn" class="btn btn-outline btn-sm" title="Back to dropdown">&larr; List</button>
+                </div>
               </div>
             </div>
             <div class="modal-footer">
@@ -642,6 +650,10 @@
                   <option value="Foldable Transport Wheelchair">Transport Wheelchair Replacement</option>
                   <option value="Other Medical Equipment">Other Medical Equipment / Supplies</option>
                 </select>
+                <div id="suppliesItemOtherWrap" style="display:none;gap:0.4rem;align-items:center;">
+                  <input id="suppliesItemOther" placeholder="Specify exact medicine or supply item..." style="flex:1;">
+                  <button type="button" id="suppliesItemResetBtn" class="btn btn-outline btn-sm" title="Back to dropdown">&larr; List</button>
+                </div>
               </div>
               <div class="field" style="margin-bottom:1rem;">
                 <label for="suppliesLocation">Campus Location / Station</label>
@@ -1135,7 +1147,7 @@
         Store.updateRequest(id, {
           student_name: document.getElementById('editReqStudent').value,
           student_phone: document.getElementById('editReqPhone').value,
-          issue: document.getElementById('editReqIssue').value,
+          issue: global.MedAlertUI.getSelectOrOtherValue('editReqIssue', 'editReqIssueOther'),
           urgency: document.getElementById('editReqUrgency').value,
           status: document.getElementById('editReqStatus').value,
           eta: document.getElementById('editReqEta').value,
@@ -1167,7 +1179,7 @@
       cancelForm.addEventListener('submit', e => {
         e.preventDefault();
         const id = document.getElementById('cancelModalReqId').value;
-        const reason = document.getElementById('cancelReason').value;
+        const reason = global.MedAlertUI.getSelectOrOtherValue('cancelReason', 'cancelReasonOther');
         Store.cancelRequest(id, reason);
         closeModal('cancelModal');
         showToast('warning', `Request ${id} cancelled.`);
@@ -1189,7 +1201,7 @@
     if (suppliesForm) {
       suppliesForm.addEventListener('submit', e => {
         e.preventDefault();
-        const item = document.getElementById('suppliesItemSelect').value;
+        const item = global.MedAlertUI.getSelectOrOtherValue('suppliesItemSelect', 'suppliesItemOther');
         const loc = document.getElementById('suppliesLocation').value;
         const urg = document.getElementById('suppliesUrgency').value;
         const det = document.getElementById('suppliesDetails').value;
@@ -1327,6 +1339,10 @@
       });
     }
 
+    global.MedAlertUI.bindOtherSelect('editReqIssue', 'editReqIssueOtherWrap', 'editReqIssueOther', 'editReqIssueResetBtn', 'Other');
+    global.MedAlertUI.bindOtherSelect('cancelReason', 'cancelReasonOtherWrap', 'cancelReasonOther', 'cancelReasonResetBtn', 'Other');
+    global.MedAlertUI.bindOtherSelect('suppliesItemSelect', 'suppliesItemOtherWrap', 'suppliesItemOther', 'suppliesItemResetBtn', 'Other Medical Equipment');
+
     const acctForm = document.getElementById('accountModalForm');
     if (acctForm) {
       acctForm.addEventListener('submit', e => {
@@ -1429,7 +1445,7 @@
     document.getElementById('editReqModalTitle').textContent = `Edit ${r.id}`;
     document.getElementById('editReqStudent').value = r.student_name || '';
     document.getElementById('editReqPhone').value = r.student_phone || '';
-    document.getElementById('editReqIssue').value = r.issue || 'Feeling unwell';
+    global.MedAlertUI.setSelectOrOtherValue('editReqIssue', 'editReqIssueOtherWrap', 'editReqIssueOther', r.issue || 'Feeling unwell');
     document.getElementById('editReqUrgency').value = r.urgency || 'Medium';
     document.getElementById('editReqStatus').value = r.status || 'Ongoing';
     document.getElementById('editReqEta').value = r.eta || '';
@@ -1442,13 +1458,15 @@
   global.openCancelModal = function (id) {
     document.getElementById('cancelModalReqId').value = id;
     document.getElementById('cancelModalTitle').textContent = `Cancel Request ${id}`;
+    global.MedAlertUI.setSelectOrOtherValue('cancelReason', 'cancelReasonOtherWrap', 'cancelReasonOther', 'Resolved on own / Feeling better');
     global.openModal('cancelModal');
   };
 
   global.openRequestSuppliesModal = function (itemName = '', location = '') {
     if (itemName) {
-      const sel = document.getElementById('suppliesItemSelect');
-      if (sel) sel.value = itemName;
+      global.MedAlertUI.setSelectOrOtherValue('suppliesItemSelect', 'suppliesItemOtherWrap', 'suppliesItemOther', itemName);
+    } else {
+      global.MedAlertUI.setSelectOrOtherValue('suppliesItemSelect', 'suppliesItemOtherWrap', 'suppliesItemOther', 'Advanced Trauma & Bleeding Control Pack');
     }
     if (location) {
       const loc = document.getElementById('suppliesLocation');
@@ -1678,6 +1696,77 @@
     }
   };
 
+  function bindOtherSelect(selectId, wrapId, inputId, resetBtnId, otherValue = 'Other', onResetValue = '') {
+    const sel = document.getElementById(selectId);
+    const wrap = document.getElementById(wrapId);
+    const inp = document.getElementById(inputId);
+    const resetBtn = document.getElementById(resetBtnId);
+    if (!sel || !wrap || !inp) return;
+
+    const showInput = () => {
+      sel.style.display = 'none';
+      sel.required = false;
+      wrap.style.display = 'flex';
+      inp.required = true;
+      inp.focus();
+    };
+
+    const showSelect = (val = onResetValue) => {
+      wrap.style.display = 'none';
+      inp.required = false;
+      inp.value = '';
+      sel.style.display = '';
+      sel.required = true;
+      sel.value = val;
+    };
+
+    sel.addEventListener('change', () => {
+      if (sel.value === otherValue) {
+        inp.value = '';
+        showInput();
+      }
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        showSelect(onResetValue);
+        sel.focus();
+      });
+    }
+  }
+
+  function getSelectOrOtherValue(selectId, inputId) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(inputId);
+    if (inp && sel && sel.style.display === 'none') {
+      return inp.value.trim();
+    }
+    return sel ? sel.value.trim() : '';
+  }
+
+  function setSelectOrOtherValue(selectId, wrapId, inputId, value) {
+    const sel = document.getElementById(selectId);
+    const wrap = document.getElementById(wrapId);
+    const inp = document.getElementById(inputId);
+    if (!sel || !wrap || !inp) return;
+
+    const hasOption = Array.from(sel.options).some(o => o.value === value);
+    if (hasOption || !value) {
+      wrap.style.display = 'none';
+      inp.required = false;
+      inp.value = '';
+      sel.style.display = '';
+      sel.required = true;
+      sel.value = value || '';
+    } else {
+      sel.style.display = 'none';
+      sel.required = false;
+      wrap.style.display = 'flex';
+      inp.required = true;
+      inp.value = value;
+    }
+  }
+
   global.MedAlertUI = {
     escapeHtml,
     icon,
@@ -1689,6 +1778,9 @@
     renderFooter,
     renderModals,
     triggerRefresh,
+    bindOtherSelect,
+    getSelectOrOtherValue,
+    setSelectOrOtherValue,
     markNotifRead(id) {
       global.MedAlertStore.markNotifRead(id);
       renderNotificationsFeed();
