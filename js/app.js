@@ -961,6 +961,175 @@
     `;
   }
 
+  function buildAdminAnalyticsHtml(requests) {
+    const list = Array.isArray(requests) ? requests : [];
+    const total = list.length;
+
+    // 1. Status distribution for SVG donut
+    const statusDefs = [
+      { key: 'Ongoing', label: 'Ongoing / Review', color: '#D97706' },
+      { key: 'Responder assigned', label: 'Responder Assigned', color: '#2563EB' },
+      { key: 'En route', label: 'En Route', color: '#4F46E5' },
+      { key: 'Completed', label: 'Completed', color: '#16A34A' },
+      { key: 'Cancelled', label: 'Cancelled', color: '#64748B' }
+    ];
+    const statusCounts = {};
+    list.forEach(r => {
+      statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
+    });
+
+    const radius = 42;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    const donutSegments = total > 0 ? statusDefs.map(sd => {
+      const count = statusCounts[sd.key] || 0;
+      if (count <= 0) return '';
+      const dash = (count / total) * circumference;
+      const seg = `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="${sd.color}" stroke-width="14" stroke-dasharray="${dash.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)"><title>${h(sd.label)}: ${count}</title></circle>`;
+      offset += dash;
+      return seg;
+    }).join('') : '';
+
+    const completedCount = statusCounts['Completed'] || 0;
+    const completionPct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+    const unassignedActive = list.filter(r => !r.assigned_to && r.status !== 'Completed' && r.status !== 'Cancelled').length;
+
+    // 2. Urgency distribution bars
+    const urgencyDefs = [
+      { key: 'High', label: 'High Urgency', color: '#DC2626' },
+      { key: 'Medium', label: 'Medium Urgency', color: '#D97706' },
+      { key: 'Low', label: 'Low Urgency', color: '#16A34A' }
+    ];
+
+    // 3. Top reported medical concerns for SVG vertical bar graph
+    const issueMap = {};
+    list.forEach(r => {
+      const k = (r.issue || 'Other').trim();
+      issueMap[k] = (issueMap[k] || 0) + 1;
+    });
+    const topIssues = Object.entries(issueMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const maxIssueCount = Math.max(1, ...topIssues.map(i => i[1]));
+    const barColors = ['#DC2626', '#2563EB', '#0F172A', '#D97706', '#16A34A'];
+    const chartW = 320;
+    const chartH = 152;
+    const plotTop = 20;
+    const plotBottom = 114;
+    const plotH = plotBottom - plotTop;
+    const slotW = topIssues.length > 0 ? (chartW - 28) / topIssues.length : 56;
+    const barW = Math.min(34, Math.max(18, slotW * 0.56));
+
+    const issueBarsSvg = topIssues.map((entry, idx) => {
+      const [label, count] = entry;
+      const barH = Math.max(4, Math.round((count / maxIssueCount) * plotH));
+      const cx = 22 + idx * slotW + slotW / 2;
+      const bx = cx - barW / 2;
+      const by = plotBottom - barH;
+      const shortLabel = label.length > 10 ? label.slice(0, 9) + '…' : label;
+      const color = barColors[idx % barColors.length];
+      return `
+        <g>
+          <rect x="${bx.toFixed(1)}" y="${by}" width="${barW.toFixed(1)}" height="${barH}" rx="4" fill="${color}">
+            <title>${h(label)}: ${count} case(s)</title>
+          </rect>
+          <text x="${cx.toFixed(1)}" y="${by - 5}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">${count}</text>
+          <text x="${cx.toFixed(1)}" y="${plotBottom + 15}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">${h(shortLabel)}</text>
+        </g>
+      `;
+    }).join('');
+
+    return `
+      <section class="analytics-shell" aria-label="Incident Data Analysis">
+        <div class="analytics-head">
+          <div>
+            <div class="eyebrow">Real-Time Data Analysis</div>
+            <h2 style="margin:0.15rem 0 0;font-size:1.1rem;">Incident Analytics &amp; Response Trends</h2>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+            <span class="badge info">${total} Total Logged</span>
+            <span class="badge done">${completionPct}% Resolution Rate</span>
+            ${unassignedActive > 0 ? `<span class="badge pending">${unassignedActive} Awaiting Admin Validation</span>` : ''}
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <!-- Chart 1: Status Donut -->
+          <div class="chart-card">
+            <div>
+              <h3>Status Breakdown</h3>
+              <div class="chart-sub">Distribution across triage &amp; resolution stages</div>
+            </div>
+            <div class="donut-wrap">
+              <svg width="116" height="116" viewBox="0 0 120 120" role="img" aria-label="Incident status donut chart">
+                <circle cx="60" cy="60" r="${radius}" fill="none" stroke="#E2E8F0" stroke-width="14"></circle>
+                ${donutSegments}
+                <text x="60" y="57" text-anchor="middle" font-size="18" font-weight="800" fill="#0F172A">${completionPct}%</text>
+                <text x="60" y="72" text-anchor="middle" font-size="9.5" font-weight="600" fill="#64748B">Resolved</text>
+              </svg>
+              <div class="donut-legend">
+                ${statusDefs.map(sd => {
+                  const count = statusCounts[sd.key] || 0;
+                  return `
+                    <div class="donut-legend-row">
+                      <span style="display:flex;align-items:center;"><span class="legend-dot" style="background:${sd.color};"></span>${h(sd.label)}</span>
+                      <strong>${count}</strong>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart 2: Medical Concern Volume Column Graph -->
+          <div class="chart-card">
+            <div>
+              <h3>Cases by Medical Concern</h3>
+              <div class="chart-sub">Top reported incident categories (${total} total)</div>
+            </div>
+            ${topIssues.length === 0 ? `
+              <div class="small muted" style="padding:1.5rem 0;text-align:center;">No incidents logged yet.</div>
+            ` : `
+              <svg width="100%" viewBox="0 0 ${chartW} ${chartH}" role="img" aria-label="Cases by medical concern bar graph" style="display:block;overflow:visible;">
+                <line x1="18" y1="${plotTop}" x2="${chartW - 6}" y2="${plotTop}" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+                <line x1="18" y1="${Math.round((plotTop + plotBottom) / 2)}" x2="${chartW - 6}" y2="${Math.round((plotTop + plotBottom) / 2)}" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+                <line x1="18" y1="${plotBottom}" x2="${chartW - 6}" y2="${plotBottom}" stroke="#CBD5E1"></line>
+                <text x="12" y="${plotTop + 3}" text-anchor="end" font-size="9" fill="#94A3B8">${maxIssueCount}</text>
+                <text x="12" y="${plotBottom + 3}" text-anchor="end" font-size="9" fill="#94A3B8">0</text>
+                ${issueBarsSvg}
+              </svg>
+            `}
+          </div>
+
+          <!-- Chart 3: Urgency Severity Distribution -->
+          <div class="chart-card">
+            <div>
+              <h3>Urgency &amp; Severity Mix</h3>
+              <div class="chart-sub">Share of high, medium, and low priority calls</div>
+            </div>
+            <div class="hbar-list">
+              ${urgencyDefs.map(ud => {
+                const count = list.filter(r => r.urgency === ud.key).length;
+                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                return `
+                  <div class="hbar-row">
+                    <div class="hbar-label">
+                      <span>${h(ud.label)}</span>
+                      <span>${count} (${pct}%)</span>
+                    </div>
+                    <div class="hbar-track">
+                      <div class="hbar-fill" style="width:${pct}%;background:${ud.color};"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   function renderAdmin() {
     const main = document.getElementById('app-main');
     if (!main) return;
@@ -1036,6 +1205,8 @@
               <span>Resolved</span>
             </div>
           </div>
+
+          ${Store.isAdmin() ? buildAdminAnalyticsHtml(baseList) : ''}
 
           <div class="card" style="padding:1.25rem;">
             <div class="filter-bar">
@@ -2142,6 +2313,7 @@
 
       tabBody = `
         ${pendingApprovalsHtml}
+        ${buildAdminAnalyticsHtml(allReqs)}
         <div class="card" style="padding:1.25rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
             <div>
