@@ -370,6 +370,17 @@
           is_read: true,
           time_ago: '26 mins ago'
         }
+      ],
+      nextMsgId: 2,
+      messages: [
+        {
+          message_id: 1,
+          sender: 'Campus Health Clinic Desk',
+          role: 'clinic',
+          request_code: '',
+          text: 'Welcome to MedAlert Student Support. Send a message anytime with your location or tracking code for quick triage assistance.',
+          time: '2:45 PM'
+        }
       ]
     };
   }
@@ -384,6 +395,11 @@
             const seed = createSeedData();
             parsed.accounts = seed.accounts;
             parsed.nextAccountId = seed.nextAccountId;
+          }
+          if (!Array.isArray(parsed.messages)) {
+            const seed = createSeedData();
+            parsed.messages = seed.messages;
+            parsed.nextMsgId = seed.nextMsgId;
           }
           return parsed;
         }
@@ -1169,6 +1185,49 @@
       const state = loadState();
       state.notifications.forEach(n => { n.is_read = true; });
       saveState(state);
+    },
+
+    // ---- STUDENT CLINIC MESSAGING ----
+    getMessages() {
+      return loadState().messages || [];
+    },
+
+    sendClinicMessage(payload) {
+      const cleanText = (payload && payload.text ? String(payload.text) : '').trim();
+      if (!cleanText) return null;
+
+      const state = loadState();
+      state.messages = state.messages || [];
+      const sender = (payload && payload.sender ? String(payload.sender) : '').trim()
+        || (state.user && state.user.name)
+        || 'Student';
+      const role = (payload && payload.role) || 'student';
+      const requestCode = (payload && payload.request_code ? String(payload.request_code) : '').trim();
+      const tNow = formatTimeShort();
+
+      const msg = {
+        message_id: state.nextMsgId ? state.nextMsgId++ : (state.messages.length + 1),
+        sender,
+        role,
+        request_code: requestCode,
+        text: cleanText,
+        time: tNow
+      };
+      state.messages.push(msg);
+
+      if (role === 'student') {
+        state.notifications.unshift({
+          notification_id: state.nextNotifId++,
+          notification_type: 'message',
+          title: `Student Message${requestCode ? ` (${requestCode})` : ''}`,
+          message: `${sender}: ${cleanText}`,
+          is_read: false,
+          time_ago: 'Just now'
+        });
+      }
+
+      saveState(state);
+      return msg;
     },
 
     // ---- CAMPUS USER ACCOUNTS (ADMIN USER MANAGEMENT) ----

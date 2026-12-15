@@ -100,6 +100,10 @@
         return wrap('<rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="22" x2="9" y2="18"/><line x1="15" y1="22" x2="15" y2="18"/><line x1="9" y1="6" x2="9.01" y2="6"/><line x1="15" y1="6" x2="15.01" y2="6"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/><line x1="9" y1="14" x2="9.01" y2="14"/><line x1="15" y1="14" x2="15.01" y2="14"/>');
       case 'mail':
         return wrap('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
+      case 'message':
+        return wrap('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>');
+      case 'send':
+        return wrap('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>');
       case 'edit':
         return wrap('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>');
       case 'trash':
@@ -1029,9 +1033,68 @@
           </form>
         </div>
       </div>
+      ${(['mainpage', 'form', 'sent', 'track', 'history'].includes(global.MEDALERT_PAGE || 'mainpage') && !global.MedAlertStore.isStaff()) ? `
+        <div class="student-msg-dock" id="studentMsgDock">
+          <div class="student-msg-panel" id="studentMsgPanel" aria-label="Student Clinic Messaging">
+            <div class="student-msg-head">
+              <div>
+                <div style="font-weight:800;font-size:0.9rem;">Campus Health Messaging</div>
+                <div style="font-size:0.72rem;color:#CBD5E1;">Direct message to Clinic Triage Desk</div>
+              </div>
+              <button type="button" onclick="MedAlertUI.toggleStudentMsg(false)" style="background:none;border:none;color:#CBD5E1;font-size:1.3rem;cursor:pointer;line-height:1;" aria-label="Close messaging">&times;</button>
+            </div>
+            <div class="student-msg-feed" id="studentMsgFeed"></div>
+            <form class="student-msg-form" id="studentMsgForm">
+              <input id="studentMsgCodeInput" placeholder="Request code (optional, e.g. MA-2026-1051)" style="font-size:0.76rem;padding:0.35rem 0.55rem;font-family:monospace;">
+              <div style="display:flex;gap:0.4rem;">
+                <input id="studentMsgTextInput" placeholder="Type message to nurse/clinic..." style="flex:1;font-size:0.82rem;padding:0.45rem 0.65rem;" required>
+                <button type="submit" class="btn btn-primary btn-sm" title="Send message" aria-label="Send message">${icon('send', '', 14)}</button>
+              </div>
+            </form>
+          </div>
+          <button type="button" class="student-msg-fab" id="studentMsgToggleBtn" onclick="MedAlertUI.toggleStudentMsg()" title="Message Campus Health Clinic" aria-label="Message Campus Health Clinic">
+            ${icon('message', '', 21)}
+            <span class="student-msg-count" id="studentMsgBadge" style="display:none;">0</span>
+          </button>
+        </div>
+      ` : ''}
     `;
 
     wireModalEvents();
+    renderStudentMsgFeed();
+  }
+
+  function renderStudentMsgFeed() {
+    const feed = document.getElementById('studentMsgFeed');
+    const badgeEl = document.getElementById('studentMsgBadge');
+    const codeInp = document.getElementById('studentMsgCodeInput');
+    if (!feed) return;
+
+    const Store = global.MedAlertStore;
+    const msgs = Store.getMessages();
+
+    if (badgeEl) {
+      badgeEl.textContent = String(msgs.length);
+      badgeEl.style.display = msgs.length > 0 ? 'grid' : 'none';
+    }
+    if (codeInp && !codeInp.value) {
+      const last = Store.getLastRequest();
+      if (last && last.id) codeInp.value = last.id;
+    }
+
+    feed.innerHTML = msgs.map(m => {
+      const isClinic = m.role === 'clinic';
+      return `
+        <div class="student-msg-bubble ${isClinic ? 'clinic' : 'student'}">
+          <div style="display:flex;justify-content:space-between;gap:0.5rem;font-size:0.68rem;font-weight:700;opacity:0.82;margin-bottom:0.2rem;">
+            <span>${escapeHtml(m.sender)}${m.request_code ? ` &bull; ${escapeHtml(m.request_code)}` : ''}</span>
+            <span>${escapeHtml(m.time || '')}</span>
+          </div>
+          <div>${escapeHtml(m.text)}</div>
+        </div>
+      `;
+    }).join('');
+    feed.scrollTop = feed.scrollHeight;
   }
 
   function refreshResponderSelects() {
@@ -1229,6 +1292,23 @@
         renderNotificationsFeed();
         renderHeader(global.MEDALERT_PAGE || 'mainpage');
         showToast('info', 'All notifications marked as read.');
+      });
+    }
+
+    const studentMsgForm = document.getElementById('studentMsgForm');
+    if (studentMsgForm) {
+      studentMsgForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const textInp = document.getElementById('studentMsgTextInput');
+        const codeInp = document.getElementById('studentMsgCodeInput');
+        const text = textInp ? textInp.value.trim() : '';
+        if (!text) return;
+        const reqCode = codeInp ? codeInp.value.trim() : '';
+        Store.sendClinicMessage({ text, request_code: reqCode, role: 'student' });
+        if (textInp) textInp.value = '';
+        renderStudentMsgFeed();
+        renderHeader(global.MEDALERT_PAGE || 'mainpage');
+        showToast('success', 'Message sent to Campus Health Clinic.');
       });
     }
 
@@ -1903,6 +1983,17 @@
     bindOtherSelect,
     getSelectOrOtherValue,
     setSelectOrOtherValue,
+    toggleStudentMsg(forceOpen) {
+      const panel = document.getElementById('studentMsgPanel');
+      if (!panel) return;
+      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !panel.classList.contains('open');
+      panel.classList.toggle('open', shouldOpen);
+      if (shouldOpen) {
+        renderStudentMsgFeed();
+        const inp = document.getElementById('studentMsgTextInput');
+        if (inp) inp.focus();
+      }
+    },
     markNotifRead(id) {
       global.MedAlertStore.markNotifRead(id);
       renderNotificationsFeed();
