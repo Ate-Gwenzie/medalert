@@ -227,10 +227,18 @@
       `;
     }
 
+    if (typeof document !== 'undefined' && document.head && !document.querySelector('link[rel="icon"]')) {
+      const link = document.createElement('link');
+      link.rel = 'icon';
+      link.type = 'image/jpeg';
+      link.href = 'assets/medalert-logo.jpg';
+      document.head.appendChild(link);
+    }
+
     host.innerHTML = `
       <header class="top">
         <a class="brand-wrap" href="mainpage.html">
-          <div class="brand-icon">${icon('cross', '', 20)}</div>
+          <div class="brand-icon"><img src="assets/medalert-logo.jpg" alt="MedAlert Logo"></div>
           <div class="brand-text">
             <span class="brand">Med<span>Alert</span></span>
             <span class="sub">CAMPUS EMERGENCY &amp; HEALTH RESPONSE</span>

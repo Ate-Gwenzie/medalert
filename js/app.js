@@ -810,7 +810,7 @@
       <aside class="side">
         <div>
           <div class="side-brand">
-            <div class="brand-icon" style="width:28px;height:28px;">${icon('cross', '', 16)}</div>
+            <div class="brand-icon" style="width:32px;height:32px;"><img src="assets/medalert-logo.jpg" alt="MedAlert Logo"></div>
             <span style="font-weight:800;font-size:1.15rem;color:#fff;">Med<span style="color:#DC2626;">Alert</span></span>
           </div>
 
@@ -1645,7 +1645,7 @@
         <div class="login-left">
           <div>
             <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:2rem;">
-              <div class="brand-icon">${icon('cross', '', 20)}</div>
+              <div class="brand-icon"><img src="assets/medalert-logo.jpg" alt="MedAlert Logo"></div>
               <span class="brand" style="color:white;">Med<span style="color:#DC2626;">Alert</span></span>
             </div>
             <div class="eyebrow" style="color:#F87171;">
