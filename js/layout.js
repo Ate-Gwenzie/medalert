@@ -1189,13 +1189,16 @@
       editReqForm.addEventListener('submit', e => {
         e.preventDefault();
         const id = document.getElementById('editReqId').value;
+        const prevReq = Store.getRequestById(id);
+        const prevStatus = prevReq ? prevReq.status : '';
+        const nextStatus = document.getElementById('editReqStatus').value;
         Store.updateRequest(id, {
           student_name: document.getElementById('editReqStudent').value,
           student_email: document.getElementById('editReqEmail').value,
           student_phone: document.getElementById('editReqPhone').value,
           issue: global.MedAlertUI.getSelectOrOtherValue('editReqIssue', 'editReqIssueOther'),
           urgency: document.getElementById('editReqUrgency').value,
-          status: document.getElementById('editReqStatus').value,
+          status: nextStatus,
           eta: document.getElementById('editReqEta').value,
           location: document.getElementById('editReqLocation').value,
           needed_items: document.getElementById('editReqNeededItems').value,
@@ -1204,6 +1207,9 @@
         closeModal('editRequestModal');
         showToast('success', `Incident ${id} updated.`);
         triggerRefresh();
+        if (global.MedAlertUI && typeof global.MedAlertUI.notifyCompletionEmailIfNeeded === 'function') {
+          global.MedAlertUI.notifyCompletionEmailIfNeeded(id, prevStatus, nextStatus);
+        }
       });
     }
 
@@ -1946,7 +1952,7 @@
       }
       showToast('success', `Downloaded ${res.filename}.`);
     },
-    sendViaGmail(id, withPdf) {
+    async sendViaGmail(id, withPdf) {
       const Store = global.MedAlertStore;
       const r = Store.getRequestById(id);
       if (!r) return;
@@ -1954,18 +1960,31 @@
         showToast('warning', 'PDF file can only be generated and sent when the request status is Completed.');
         return;
       }
-      if (withPdf) {
-        const pdfRes = Store.exportCompletedRequestPdf(id);
-        if (!pdfRes.ok) {
-          showToast('warning', pdfRes.error);
-          return;
-        }
+      showToast('info', withPdf ? `Sending Completed PDF report for ${id} to ${r.student_email || 'Gmail'}...` : `Sending request ${id} to ${r.student_email || 'Gmail'}...`);
+      const res = await Store.sendRequestEmail(id, { attachPdf: Boolean(withPdf) });
+      if (!res.ok) {
+        showToast(res.missingEnv ? 'warning' : 'error', res.error || 'Automatic email send failed.');
+        return;
       }
-      const gmailUrl = Store.buildGmailComposeUrl(r, { attachPdf: Boolean(withPdf) });
-      global.open(gmailUrl, '_blank', 'noopener');
-      showToast('success', withPdf
-        ? `Downloaded ${id}.pdf and opened Gmail to send to ${r.student_email || 'recipient'}.`
-        : `Opened Gmail to send request ${id} to ${r.student_email || 'recipient'}.`);
+      showToast('success', res.attachedPdf
+        ? `Completed PDF report automatically sent to ${res.to}.`
+        : `Request confirmation automatically sent to ${res.to}.`);
+      triggerRefresh();
+    },
+    async notifyCompletionEmailIfNeeded(id, prevStatus, newStatus) {
+      if (newStatus !== 'Completed' || prevStatus === 'Completed') return;
+      const Store = global.MedAlertStore;
+      const r = Store.getRequestById(id);
+      if (!r || !r.student_email) return;
+      const res = await Store.sendRequestEmail(id, { attachPdf: true });
+      if (res.ok) {
+        showToast('success', `Completed! PDF report automatically attached & sent to ${res.to}.`);
+        triggerRefresh();
+      } else if (res.missingEnv) {
+        showToast('warning', 'Request completed. Configure GMAIL_USER & GMAIL_APP_PASSWORD in Vercel Env Vars to auto-email the PDF.');
+      } else {
+        showToast('warning', `Request completed, but auto-email failed: ${res.error}`);
+      }
     },
     markNotifRead(id) {
       global.MedAlertStore.markNotifRead(id);
@@ -1975,10 +1994,13 @@
     updateStatusFromModal(id) {
       const sel = document.getElementById('modalStatusSelect');
       if (!sel) return;
+      const prevReq = global.MedAlertStore.getRequestById(id);
+      const prevStatus = prevReq ? prevReq.status : '';
       global.MedAlertStore.updateRequestStatus(id, sel.value);
       showToast('success', `Request ${id} updated to "${sel.value}".`);
       triggerRefresh();
       global.showRequestModal(id);
+      this.notifyCompletionEmailIfNeeded(id, prevStatus, sel.value);
     },
     approveReassignmentFromModal(id) {
       const res = global.MedAlertStore.approveReassignment(id);

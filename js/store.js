@@ -1207,9 +1207,9 @@
       return `track.html?code=${cleanId}`;
     },
 
-    buildGmailComposeUrl(reqOrId, opts) {
+    buildGmailPayload(reqOrId, opts) {
       const req = typeof reqOrId === 'string' ? this.getRequestById(reqOrId) : reqOrId;
-      if (!req) return '';
+      if (!req) return null;
 
       const options = opts || {};
       const toEmail = (req.student_email || '').trim();
@@ -1243,24 +1243,26 @@
       if (wantPdf) {
         bodyLines.push(
           '',
-          `[COMPLETED INCIDENT REPORT PDF]`,
-          `Please attach the downloaded file: MedAlert_Report_${req.id}.pdf`
+          `Attached: MedAlert_Report_${req.id}.pdf (Official Completed Incident Report)`
         );
       } else {
         bodyLines.push(
           '',
-          'Note: Request confirmation is sent as text while active. A downloadable .pdf incident report unlocks only when the request status becomes Completed.'
+          'Note: Request confirmation is sent without a PDF while in progress. The completed PDF report will be attached automatically once status becomes Completed.'
         );
       }
 
-      return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+      return { req, to: toEmail, subject, text: bodyLines.join('\n'), wantPdf };
     },
 
-    exportCompletedRequestPdf(id) {
-      const req = this.getRequestById(id);
-      if (!req) {
-        return { ok: false, error: 'Request not found.' };
-      }
+    buildGmailComposeUrl(reqOrId, opts) {
+      const p = this.buildGmailPayload(reqOrId, opts);
+      if (!p) return '';
+      return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.to)}&su=${encodeURIComponent(p.subject)}&body=${encodeURIComponent(p.text)}`;
+    },
+
+    buildCompletedPdfData(req) {
+      if (!req) return { ok: false, error: 'Request not found.' };
       if (req.status !== 'Completed') {
         return { ok: false, error: 'PDF report can only be generated or sent when the request status is Completed.' };
       }
@@ -1327,7 +1329,6 @@
         });
       }
 
-      // Paginate into standard US Letter pages (612 x 792)
       const pages = [];
       let currentOps = [];
       let y = 744;
@@ -1344,7 +1345,6 @@
       });
       if (currentOps.length > 0 || pages.length === 0) pages.push(currentOps.join('\n'));
 
-      // Assemble valid PDF 1.4 object stream
       const objects = [];
       const addObj = body => {
         objects.push(body);
@@ -1390,19 +1390,92 @@
       const pdfStr = chunks.join('');
       const blob = new Blob([pdfStr], { type: 'application/pdf' });
       const filename = `MedAlert_Report_${req.id}.pdf`;
+      const base64 = typeof btoa === 'function' ? btoa(pdfStr) : Buffer.from(pdfStr, 'binary').toString('base64');
+
+      return { ok: true, filename, blob, pdfText: pdfStr, base64 };
+    },
+
+    exportCompletedRequestPdf(id) {
+      const req = this.getRequestById(id);
+      const data = this.buildCompletedPdfData(req);
+      if (!data.ok) return data;
 
       if (typeof document !== 'undefined' && document.body) {
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(data.blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = filename;
+        a.download = data.filename;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }
 
-      return { ok: true, filename, blob, pdfText: pdfStr };
+      return data;
+    },
+
+    async sendRequestEmail(id, opts) {
+      const req = this.getRequestById(id);
+      if (!req) return { ok: false, error: 'Request not found.' };
+      if (!req.student_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.student_email.trim())) {
+        return { ok: false, error: 'No valid Gmail address is set on this request.' };
+      }
+
+      const wantPdf = Boolean(opts && opts.attachPdf);
+      if (wantPdf && req.status !== 'Completed') {
+        return { ok: false, error: 'PDF attachment can only be sent when the request status is Completed.' };
+      }
+
+      const payload = this.buildGmailPayload(req, { attachPdf: wantPdf });
+      let attachment = null;
+      if (wantPdf) {
+        const pdfData = this.buildCompletedPdfData(req);
+        if (!pdfData.ok) return pdfData;
+        attachment = { filename: pdfData.filename, base64: pdfData.base64 };
+      }
+
+      if (typeof global.fetch !== 'function') {
+        return { ok: false, error: 'Network fetch API unavailable.' };
+      }
+
+      try {
+        const res = await global.fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: payload.to,
+            subject: payload.subject,
+            text: payload.text,
+            status: req.status,
+            attachment
+          })
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (e) {
+          return { ok: false, error: 'Email API unreachable. Deploy to Vercel with GMAIL_USER and GMAIL_APP_PASSWORD configured.' };
+        }
+        if (!res.ok || !data || !data.ok) {
+          return {
+            ok: false,
+            missingEnv: Boolean(data && data.missingEnv),
+            error: (data && data.error) || 'Automatic email delivery failed.'
+          };
+        }
+
+        const state = loadState();
+        const stored = state.requests.find(r => r.id === id);
+        if (stored) {
+          stored.last_email_status = wantPdf
+            ? `Auto-sent Completed PDF (${formatTimeShort()})`
+            : `Auto-sent Request Confirmation (${formatTimeShort()})`;
+          saveState(state);
+        }
+        return { ok: true, to: payload.to, attachedPdf: wantPdf, messageId: data.messageId };
+      } catch (err) {
+        return { ok: false, error: 'Unable to reach /api/send-email.' };
+      }
     },
 
     // ---- CAMPUS USER ACCOUNTS (ADMIN USER MANAGEMENT) ----

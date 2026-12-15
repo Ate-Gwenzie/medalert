@@ -552,7 +552,7 @@
     UI.bindOtherSelect('issue', 'issueOtherWrap', 'issue_other', 'issueResetBtn', 'Other', '');
 
     const form = document.getElementById('medicalRequestForm');
-    form.addEventListener('submit', e => {
+    form.addEventListener('submit', async e => {
       e.preventDefault();
       const step1Errs = validateFormStep(1);
       if (step1Errs.length > 0) {
@@ -565,6 +565,12 @@
         global.goFormStep(2);
         showFormErrors(step2Errs);
         return;
+      }
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting & Sending Email...';
       }
 
       const studentName = formatFullName(
@@ -594,14 +600,14 @@
         urgency
       });
 
-      const gmailUrl = Store.buildGmailComposeUrl(req, { attachPdf: false });
-      try {
-        if (gmailUrl) global.open(gmailUrl, '_blank', 'noopener');
-      } catch (err) {
-        // Confirmation page also retains the manual Gmail button
+      const emailRes = await Store.sendRequestEmail(req.id, { attachPdf: false });
+      if (emailRes.ok) {
+        Store.setFlashToast('success', `Medical request ${req.id} submitted and automatically emailed to ${studentEmail}!`);
+      } else if (emailRes.missingEnv) {
+        Store.setFlashToast('warning', `Request ${req.id} saved. Configure GMAIL_USER & GMAIL_APP_PASSWORD in Vercel for auto-email.`);
+      } else {
+        Store.setFlashToast('warning', `Request ${req.id} saved. Auto-email notice: ${emailRes.error}`);
       }
-
-      Store.setFlashToast('success', `Medical request ${req.id} submitted! Confirmation prepared for Gmail (${studentEmail}).`);
       global.location.href = 'sent.html';
     });
   }
@@ -643,20 +649,22 @@
 
           <div style="background:#FFF;border:1px solid var(--gray-200);border-radius:var(--radius);padding:1rem 1.25rem;text-align:left;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
             <div>
-              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500);">Gmail Dispatch &amp; Report File</div>
+              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500);">Automatic Gmail Delivery &amp; PDF Report</div>
               <div style="font-size:0.86rem;color:var(--navy);margin-top:0.15rem;">
                 Target Gmail: <strong>${h(last.student_email || 'Not provided')}</strong>
+                ${last.last_email_status ? `<span class="badge done" style="margin-left:0.4rem;font-size:0.7rem;">${h(last.last_email_status)}</span>` : ''}
               </div>
               <div class="small muted" style="margin-top:0.15rem;">
                 ${last.status === 'Completed'
-                  ? 'Request is Completed: you may download or send the official .pdf report via Gmail.'
-                  : 'Request confirmation is sent via Gmail. Official .pdf report unlocks only once status becomes Completed.'}
+                  ? 'Request is Completed: official .pdf report is unlocked for automatic email attachment and download.'
+                  : 'Confirmation is sent automatically on submit. The generated .pdf report attaches automatically once status is Completed.'}
               </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', false)">${icon('mail', '', 14)} Send via Gmail</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', false)">${icon('mail', '', 14)} Resend via Gmail</button>
               ${last.status === 'Completed' ? `
-                <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', true)">${icon('file-text', '', 14)} Send Completed PDF</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.downloadCompletedPdf('${h(last.id)}')">${icon('file-text', '', 14)} Download PDF</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', true)">${icon('mail', '', 14)} Send Completed PDF</button>
               ` : ''}
             </div>
           </div>
@@ -1979,9 +1987,12 @@
   global.saveRowStatus = function (id) {
     const sel = document.getElementById(`status-sel-${id}`);
     if (!sel) return;
+    const prevReq = Store.getRequestById(id);
+    const prevStatus = prevReq ? prevReq.status : '';
     Store.updateRequestStatus(id, sel.value);
     UI.showToast('info', `Request ${id} status updated to "${sel.value}".`);
     UI.triggerRefresh();
+    UI.notifyCompletionEmailIfNeeded(id, prevStatus, sel.value);
   };
 
   global.handleResetDemo = function () {
@@ -2985,9 +2996,12 @@
   };
 
   global.quickAdvanceStatus = function (id, status) {
+    const prevReq = Store.getRequestById(id);
+    const prevStatus = prevReq ? prevReq.status : '';
     Store.updateRequestStatus(id, status);
     UI.showToast('success', `Incident ${id} updated to "${status}".`);
     UI.triggerRefresh();
+    UI.notifyCompletionEmailIfNeeded(id, prevStatus, status);
   };
 
   global.searchConsoleHistory = function (val) {
