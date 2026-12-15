@@ -191,10 +191,12 @@
           Medical Equipment
           ${eqStats.alert_count > 0 ? `<span class="badge urg-med" style="margin-left:0.35rem;font-size:0.65rem;padding:0.15rem 0.45rem;">${eqStats.alert_count}</span>` : ''}
         </a>
-        <a class="${navView === 'staff' ? 'active' : ''}" href="staff.html">
-          Staff Management
-          <span class="badge info" style="margin-left:0.35rem;font-size:0.65rem;padding:0.15rem 0.45rem;">${staffStats.available} Active</span>
-        </a>
+        ${isAdmin ? `
+          <a class="${navView === 'staff' ? 'active' : ''}" href="staff.html">
+            Staff Management
+            <span class="badge info" style="margin-left:0.35rem;font-size:0.65rem;padding:0.15rem 0.45rem;">${staffStats.available} Active</span>
+          </a>
+        ` : ''}
         <a class="${navView === 'history' ? 'active' : ''}" href="history.html">Incident Log</a>
       `
       : `

@@ -867,10 +867,12 @@
               <span>${icon('bandage', '', 15)} &nbsp; Medical Tools &amp; Equipment</span>
               ${eqStats.alert_count > 0 ? `<span class="side-badge" style="background:var(--amber);">${eqStats.alert_count}</span>` : ''}
             </a>
-            <a class="side-link ${activeSection === 'staff' ? 'active' : ''}" href="staff.html">
-              <span>${icon('doctor', '', 15)} &nbsp; Staff Management</span>
-              <span class="side-badge">${staffStats.total}</span>
-            </a>
+            ${Store.isAdmin() ? `
+              <a class="side-link ${activeSection === 'staff' ? 'active' : ''}" href="staff.html">
+                <span>${icon('doctor', '', 15)} &nbsp; Staff Management</span>
+                <span class="side-badge">${staffStats.total}</span>
+              </a>
+            ` : ''}
             <a class="side-link" href="history.html">
               <span>${icon('list', '', 15)} &nbsp; Full Incident Log</span>
               <span class="side-badge">${metrics.total}</span>
@@ -1143,7 +1145,7 @@
   function renderStaff() {
     const main = document.getElementById('app-main');
     if (!main) return;
-    if (!Store.isStaff()) { renderAuthGate('staff'); return; }
+    if (!Store.isAdmin()) { renderAuthGate('admin'); return; }
 
     const allStaff = Store.getStaff();
     const staffStats = Store.getStaffStats();
