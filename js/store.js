@@ -370,17 +370,6 @@
           is_read: true,
           time_ago: '26 mins ago'
         }
-      ],
-      nextMsgId: 2,
-      messages: [
-        {
-          message_id: 1,
-          sender: 'Campus Health Clinic Desk',
-          role: 'clinic',
-          request_code: '',
-          text: 'Welcome to MedAlert Student Support. Send a message anytime with your location or tracking code for quick triage assistance.',
-          time: '2:45 PM'
-        }
       ]
     };
   }
@@ -395,11 +384,6 @@
             const seed = createSeedData();
             parsed.accounts = seed.accounts;
             parsed.nextAccountId = seed.nextAccountId;
-          }
-          if (!Array.isArray(parsed.messages)) {
-            const seed = createSeedData();
-            parsed.messages = seed.messages;
-            parsed.nextMsgId = seed.nextMsgId;
           }
           return parsed;
         }
@@ -612,6 +596,7 @@
       const req = {
         id,
         student_name: (data.student_name || '').trim() || 'Alex Morgan',
+        student_email: (data.student_email || '').trim(),
         student_phone: (data.student_phone || '').trim() || '(555) 234-8831',
         issue: data.issue || 'Feeling unwell',
         details: detailsCombined,
@@ -707,6 +692,7 @@
       if (!req) return null;
 
       if (patch.student_name !== undefined) req.student_name = patch.student_name.trim() || req.student_name;
+      if (patch.student_email !== undefined) req.student_email = patch.student_email.trim();
       if (patch.student_phone !== undefined) req.student_phone = patch.student_phone.trim() || req.student_phone;
       if (patch.issue !== undefined) req.issue = patch.issue;
       if (patch.location !== undefined) req.location = patch.location.trim() || req.location;
@@ -1187,47 +1173,214 @@
       saveState(state);
     },
 
-    // ---- STUDENT CLINIC MESSAGING ----
-    getMessages() {
-      return loadState().messages || [];
+    getTrackUrl(id) {
+      const cleanId = encodeURIComponent(String(id || '').trim());
+      try {
+        if (global.location && global.location.href && !String(global.location.href).startsWith('about:')) {
+          return new URL(`track.html?code=${cleanId}`, global.location.href).href;
+        }
+      } catch (e) {
+        // Fallback below
+      }
+      return `track.html?code=${cleanId}`;
     },
 
-    sendClinicMessage(payload) {
-      const cleanText = (payload && payload.text ? String(payload.text) : '').trim();
-      if (!cleanText) return null;
+    buildGmailComposeUrl(reqOrId, opts) {
+      const req = typeof reqOrId === 'string' ? this.getRequestById(reqOrId) : reqOrId;
+      if (!req) return '';
 
-      const state = loadState();
-      state.messages = state.messages || [];
-      const sender = (payload && payload.sender ? String(payload.sender) : '').trim()
-        || (state.user && state.user.name)
-        || 'Student';
-      const role = (payload && payload.role) || 'student';
-      const requestCode = (payload && payload.request_code ? String(payload.request_code) : '').trim();
-      const tNow = formatTimeShort();
+      const options = opts || {};
+      const toEmail = (req.student_email || '').trim();
+      const trackUrl = this.getTrackUrl(req.id);
+      const wantPdf = Boolean(options.attachPdf) && req.status === 'Completed';
 
-      const msg = {
-        message_id: state.nextMsgId ? state.nextMsgId++ : (state.messages.length + 1),
-        sender,
-        role,
-        request_code: requestCode,
-        text: cleanText,
-        time: tNow
+      const subject = wantPdf
+        ? `MedAlert Completed Medical Report — ${req.id}`
+        : `MedAlert Medical Request Confirmation — ${req.id}`;
+
+      const bodyLines = [
+        'MEDALERT CAMPUS EMERGENCY & HEALTH RESPONSE',
+        '============================================',
+        `Tracking Code: ${req.id}`,
+        `Status: ${req.status}`,
+        `Patient Name: ${req.student_name || 'N/A'}`,
+        `Gmail: ${toEmail || 'Not provided'}`,
+        `Contact Phone: ${req.student_phone || 'N/A'}`,
+        `Primary Concern: ${req.issue || 'N/A'}`,
+        `Urgency: ${req.urgency || 'Medium'}`,
+        `Campus Location: ${req.location || 'N/A'}`,
+        `Medicine / Equipment Needed: ${req.needed_items || 'None specified'}`,
+        `Assigned Responder: ${req.assigned_to || 'Awaiting Admin validation & nurse assignment'}`,
+        `Submitted At: ${req.created || ''}`,
+        '',
+        `Clinical Details: ${req.details || req.issue || ''}`,
+        '',
+        `Track Live Progress / Scan QR Link: ${trackUrl}`
+      ];
+
+      if (wantPdf) {
+        bodyLines.push(
+          '',
+          `[COMPLETED INCIDENT REPORT PDF]`,
+          `Please attach the downloaded file: MedAlert_Report_${req.id}.pdf`
+        );
+      } else {
+        bodyLines.push(
+          '',
+          'Note: Request confirmation is sent as text while active. A downloadable .pdf incident report unlocks only when the request status becomes Completed.'
+        );
+      }
+
+      return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+    },
+
+    exportCompletedRequestPdf(id) {
+      const req = this.getRequestById(id);
+      if (!req) {
+        return { ok: false, error: 'Request not found.' };
+      }
+      if (req.status !== 'Completed') {
+        return { ok: false, error: 'PDF report can only be generated or sent when the request status is Completed.' };
+      }
+
+      const toAscii = v => String(v === null || v === undefined ? '' : v)
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/\u2022/g, '*')
+        .replace(/[^\x20-\x7E]/g, ' ');
+
+      const escapePdfText = s => toAscii(s)
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+
+      const wrapText = (prefix, text, maxLen) => {
+        const words = toAscii(text).split(/\s+/).filter(Boolean);
+        const out = [];
+        let line = prefix;
+        words.forEach(w => {
+          if ((line + (line ? ' ' : '') + w).length > maxLen && line.trim()) {
+            out.push(line);
+            line = '  ' + w;
+          } else {
+            line = line ? (line + ' ' + w) : w;
+          }
+        });
+        if (line) out.push(line);
+        return out.length ? out : [prefix];
       };
-      state.messages.push(msg);
 
-      if (role === 'student') {
-        state.notifications.unshift({
-          notification_id: state.nextNotifId++,
-          notification_type: 'message',
-          title: `Student Message${requestCode ? ` (${requestCode})` : ''}`,
-          message: `${sender}: ${cleanText}`,
-          is_read: false,
-          time_ago: 'Just now'
+      const rawLines = [
+        { bold: true, size: 14, text: 'MEDALERT - COMPLETED MEDICAL INCIDENT REPORT' },
+        { bold: false, size: 9, text: `Generated: ${new Date().toLocaleString()}   |   Tracking URL: ${this.getTrackUrl(req.id)}` },
+        { bold: false, size: 10, text: '--------------------------------------------------------------------------------' },
+        { bold: true, size: 11, text: `Incident Reference: ${req.id}   |   Status: COMPLETED` },
+        { bold: false, size: 10, text: `Patient Name: ${req.student_name || 'N/A'}` },
+        { bold: false, size: 10, text: `Gmail Address: ${req.student_email || 'Not provided'}` },
+        { bold: false, size: 10, text: `Contact Phone: ${req.student_phone || 'N/A'}` },
+        { bold: false, size: 10, text: `Submitted At: ${req.created || 'N/A'}` },
+        { bold: false, size: 10, text: `Urgency Level: ${req.urgency || 'Medium'}` },
+        { bold: false, size: 10, text: `Assigned Responder: ${req.assigned_to || 'Campus Health Staff'}` },
+        { bold: false, size: 10, text: '' },
+        ...wrapText('Primary Concern: ', req.issue || 'N/A', 84).map(t => ({ bold: false, size: 10, text: t })),
+        ...wrapText('Campus Location: ', req.location || 'N/A', 84).map(t => ({ bold: false, size: 10, text: t })),
+        ...wrapText('Medicine / Equipment: ', req.needed_items || 'None specified', 84).map(t => ({ bold: false, size: 10, text: t })),
+        ...wrapText('Clinical Details: ', req.details || req.issue || 'N/A', 84).map(t => ({ bold: false, size: 10, text: t })),
+        { bold: false, size: 10, text: '' },
+        { bold: true, size: 11, text: 'RESPONSE TIMELINE' }
+      ];
+
+      (req.timeline || []).forEach((s, idx) => {
+        const head = `${idx + 1}. [${s.done ? 'DONE' : 'PENDING'}] ${s.title} (${s.time || ''})`;
+        rawLines.push({ bold: true, size: 9.5, text: head });
+        wrapText('   ', s.desc || '', 84).forEach(t => rawLines.push({ bold: false, size: 9.5, text: t }));
+      });
+
+      if (req.notes && req.notes.length > 0) {
+        rawLines.push({ bold: false, size: 10, text: '' });
+        rawLines.push({ bold: true, size: 11, text: 'DISPATCH & CLINICAL NOTES' });
+        req.notes.forEach(n => {
+          wrapText(`- ${n.by} (${n.time}): `, n.text || '', 84).forEach(t => rawLines.push({ bold: false, size: 9.5, text: t }));
         });
       }
 
-      saveState(state);
-      return msg;
+      // Paginate into standard US Letter pages (612 x 792)
+      const pages = [];
+      let currentOps = [];
+      let y = 744;
+      rawLines.forEach(item => {
+        const lineStep = (item.size || 10) + 5;
+        if (y < 54) {
+          pages.push(currentOps.join('\n'));
+          currentOps = [];
+          y = 744;
+        }
+        const fontRef = item.bold ? '/F2' : '/F1';
+        currentOps.push(`BT ${fontRef} ${item.size} Tf 48 ${y} Td (${escapePdfText(item.text)}) Tj ET`);
+        y -= lineStep;
+      });
+      if (currentOps.length > 0 || pages.length === 0) pages.push(currentOps.join('\n'));
+
+      // Assemble valid PDF 1.4 object stream
+      const objects = [];
+      const addObj = body => {
+        objects.push(body);
+        return objects.length;
+      };
+      const catalogId = addObj('');
+      const pagesId = addObj('');
+      const font1Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+      const font2Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+
+      const pageIds = [];
+      pages.forEach(streamContent => {
+        const contentId = addObj(`<< /Length ${streamContent.length} >>\nstream\n${streamContent}\nendstream`);
+        const pageId = addObj(
+          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> >> /Contents ${contentId} 0 R >>`
+        );
+        pageIds.push(pageId);
+      });
+
+      objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+      objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(pid => `${pid} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+
+      const enc = new TextEncoder();
+      const chunks = ['%PDF-1.4\n'];
+      let byteLen = enc.encode(chunks[0]).length;
+      const offsets = [0];
+
+      objects.forEach((body, idx) => {
+        offsets.push(byteLen);
+        const objStr = `${idx + 1} 0 obj\n${body}\nendobj\n`;
+        chunks.push(objStr);
+        byteLen += enc.encode(objStr).length;
+      });
+
+      const xrefStart = byteLen;
+      const xrefLines = [`xref\n0 ${objects.length + 1}\n`, '0000000000 65535 f \n'];
+      for (let i = 1; i <= objects.length; i++) {
+        xrefLines.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+      }
+      xrefLines.push(`trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+      chunks.push(...xrefLines);
+
+      const pdfStr = chunks.join('');
+      const blob = new Blob([pdfStr], { type: 'application/pdf' });
+      const filename = `MedAlert_Report_${req.id}.pdf`;
+
+      if (typeof document !== 'undefined' && document.body) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      return { ok: true, filename, blob, pdfText: pdfStr };
     },
 
     // ---- CAMPUS USER ACCOUNTS (ADMIN USER MANAGEMENT) ----

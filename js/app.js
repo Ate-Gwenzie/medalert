@@ -29,6 +29,9 @@
   let eqStatusFilter = 'all';
 
   let trackCode = queryParams.get('code') || '';
+  let qrScannerOpen = false;
+  let qrMediaStream = null;
+  let qrScanRaf = null;
   let adminConsoleTab = queryParams.get('tab') || 'progress';
   let consoleHistoryFilter = 'all';
   let consoleHistorySearch = '';
@@ -249,9 +252,13 @@
                 </div>
               </div>
 
-              <div class="field full">
+              <div class="field">
                 <label for="student_phone">Contact Phone Number *</label>
                 <input id="student_phone" name="student_phone" value="${h(user && user.phone ? user.phone : '')}" placeholder="e.g. (555) 000-0000" required>
+              </div>
+              <div class="field">
+                <label for="student_email">Gmail Address * <span class="small muted" style="font-weight:500;">(For request receipt)</span></label>
+                <input id="student_email" name="student_email" type="email" value="${h(user && user.email && !user.email.endsWith('@campus.edu') ? user.email : '')}" placeholder="e.g. yourname@gmail.com" required>
               </div>
             </div>
 
@@ -481,6 +488,10 @@
         if (!document.getElementById('first_name').value.trim()) errs.push('Please enter the patient first name.');
         if (!document.getElementById('last_name').value.trim()) errs.push('Please enter the patient last name.');
         if (!document.getElementById('student_phone').value.trim()) errs.push('Please enter a contact phone number.');
+        const emailVal = (document.getElementById('student_email').value || '').trim();
+        if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          errs.push('Please enter a valid Gmail address.');
+        }
       } else if (stepNum === 2) {
         if (!UI.getSelectOrOtherValue('issue', 'issue_other')) errs.push('Please select or specify a primary medical concern.');
         if (!document.getElementById('location').value.trim()) errs.push('Please enter your exact campus location.');
@@ -497,6 +508,7 @@
         document.getElementById('last_name').value
       ) || 'Not entered';
       const phone = document.getElementById('student_phone').value.trim() || 'Not entered';
+      const email = document.getElementById('student_email').value.trim() || 'Not entered';
       const issue = UI.getSelectOrOtherValue('issue', 'issue_other') || 'Not selected';
       const loc = document.getElementById('location').value.trim() || 'Not entered';
       box.innerHTML = `
@@ -504,8 +516,9 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1rem;">
           <div><span class="muted">Patient:</span> <strong>${h(fullName)}</strong></div>
           <div><span class="muted">Phone:</span> <strong>${h(phone)}</strong></div>
+          <div><span class="muted">Gmail:</span> <strong>${h(email)}</strong></div>
           <div><span class="muted">Concern:</span> <strong>${h(issue)}</strong></div>
-          <div><span class="muted">Location:</span> <strong>${h(loc)}</strong></div>
+          <div style="grid-column:1 / -1;"><span class="muted">Location:</span> <strong>${h(loc)}</strong></div>
         </div>
       `;
     };
@@ -560,6 +573,7 @@
         document.getElementById('last_name').value
       );
       const studentPhone = document.getElementById('student_phone').value.trim();
+      const studentEmail = document.getElementById('student_email').value.trim();
       const issue = UI.getSelectOrOtherValue('issue', 'issue_other');
       const location = document.getElementById('location').value.trim();
       const symptoms = document.getElementById('symptoms').value.trim();
@@ -570,6 +584,7 @@
 
       const req = Store.createRequest({
         student_name: studentName,
+        student_email: studentEmail,
         student_phone: studentPhone || '(555) 234-8831',
         issue,
         location,
@@ -579,7 +594,14 @@
         urgency
       });
 
-      Store.setFlashToast('success', `Medical request ${req.id} submitted! Use code ${req.id} to track progress.`);
+      const gmailUrl = Store.buildGmailComposeUrl(req, { attachPdf: false });
+      try {
+        if (gmailUrl) global.open(gmailUrl, '_blank', 'noopener');
+      } catch (err) {
+        // Confirmation page also retains the manual Gmail button
+      }
+
+      Store.setFlashToast('success', `Medical request ${req.id} submitted! Confirmation prepared for Gmail (${studentEmail}).`);
       global.location.href = 'sent.html';
     });
   }
@@ -602,15 +624,40 @@
         <p class="muted">Your alert has been received by the campus health center triage desk.</p>
 
         ${last ? `
-          <div style="background:linear-gradient(135deg,#FEF2F2 0%,#FFF 100%);border:2px dashed #FCA5A5;border-radius:var(--radius);padding:1.15rem 1.4rem;margin:1.5rem 0 1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;text-align:left;">
-            <div>
-              <span class="small" style="font-weight:700;color:var(--primary);letter-spacing:0.06em;text-transform:uppercase;display:block;">Your Assigned Tracking Code</span>
+          <div style="background:linear-gradient(135deg,#FEF2F2 0%,#FFF 100%);border:2px dashed #FCA5A5;border-radius:var(--radius);padding:1.25rem 1.4rem;margin:1.5rem 0 1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1.25rem;text-align:left;">
+            <div style="flex:1;min-width:220px;">
+              <span class="small" style="font-weight:700;color:var(--primary);letter-spacing:0.06em;text-transform:uppercase;display:block;">Your Assigned Tracking Code &amp; QR</span>
               <div style="font-size:1.55rem;font-weight:900;color:var(--navy);font-family:monospace;letter-spacing:0.03em;margin-top:0.15rem;">${h(last.id)}</div>
-              <span class="small muted">Save this code to check live response progress anytime on the Track Request page.</span>
+              <span class="small muted" style="display:block;margin-bottom:0.85rem;">Scan the QR code on any scanner or enter your code on the Track Request page.</span>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyToClipboard('${h(last.id)}')">${icon('clipboard', '', 14)} Copy Code</button>
+                <a class="btn btn-primary btn-sm" href="track.html?code=${encodeURIComponent(last.id)}">${icon('search', '', 14)} Track Progress &rarr;</a>
+                <button type="button" class="btn btn-outline btn-sm" onclick="downloadTrackQrPng('${h(last.id)}')">${icon('download', '', 14)} Save QR (.png)</button>
+              </div>
+            </div>
+            <div class="qr-box">
+              ${global.MedAlertQR ? global.MedAlertQR.renderSvg(Store.getTrackUrl(last.id), 124) : ''}
+              <span style="font-size:0.68rem;font-weight:700;color:var(--gray-500);">Scan on any QR scanner</span>
+            </div>
+          </div>
+
+          <div style="background:#FFF;border:1px solid var(--gray-200);border-radius:var(--radius);padding:1rem 1.25rem;text-align:left;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+            <div>
+              <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500);">Gmail Dispatch &amp; Report File</div>
+              <div style="font-size:0.86rem;color:var(--navy);margin-top:0.15rem;">
+                Target Gmail: <strong>${h(last.student_email || 'Not provided')}</strong>
+              </div>
+              <div class="small muted" style="margin-top:0.15rem;">
+                ${last.status === 'Completed'
+                  ? 'Request is Completed: you may download or send the official .pdf report via Gmail.'
+                  : 'Request confirmation is sent via Gmail. Official .pdf report unlocks only once status becomes Completed.'}
+              </div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="copyToClipboard('${h(last.id)}')">${icon('clipboard', '', 14)} Copy Code</button>
-              <a class="btn btn-primary btn-sm" href="track.html?code=${encodeURIComponent(last.id)}">${icon('search', '', 14)} Track Progress &rarr;</a>
+              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', false)">${icon('mail', '', 14)} Send via Gmail</button>
+              ${last.status === 'Completed' ? `
+                <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.sendViaGmail('${h(last.id)}', true)">${icon('file-text', '', 14)} Send Completed PDF</button>
+              ` : ''}
             </div>
           </div>
 
@@ -1848,6 +1895,7 @@
       document.getElementById('middle_initial').value = 'A.';
       document.getElementById('last_name').value = 'Miller';
       document.getElementById('student_phone').value = '(555) 723-9941';
+      document.getElementById('student_email').value = 'jordan.miller@gmail.com';
       UI.setSelectOrOtherValue('issue', 'issueOtherWrap', 'issue_other', 'Breathing concern');
       document.getElementById('location').value = 'Science Complex • 3rd Floor Lab 302';
       document.getElementById('symptoms').value = 'Experiencing sudden shortness of breath and wheezing after chemical lab. Inhaler is in dormitory.';
@@ -1859,6 +1907,7 @@
       document.getElementById('middle_initial').value = '';
       document.getElementById('last_name').value = 'Brooks';
       document.getElementById('student_phone').value = '(555) 431-8890';
+      document.getElementById('student_email').value = 'casey.brooks@gmail.com';
       UI.setSelectOrOtherValue('issue', 'issueOtherWrap', 'issue_other', 'Injury');
       document.getElementById('location').value = 'Campus Recreation • Gymnasium Court B';
       document.getElementById('symptoms').value = 'Severe ankle sprain from landing awkwardly. Ankle is rapidly swelling and unable to bear any weight.';
@@ -2029,16 +2078,38 @@
         </div>
       </div>
 
-      <!-- Tracking Code Lookup Card -->
+      <!-- Tracking Code & QR Scanner Lookup Card -->
       <section class="card" style="margin-bottom:1.5rem;padding:1.4rem;">
         <form id="trackLookupForm" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
           <div class="field" style="flex:1;min-width:240px;">
             <label for="trackCodeInput">Assigned Tracking Code</label>
-            <input id="trackCodeInput" value="${h(activeCode)}" placeholder="Enter tracking code (e.g. MA-2026-1051)" style="font-family:monospace;font-weight:700;letter-spacing:0.03em;" required>
+            <input id="trackCodeInput" value="${h(activeCode)}" placeholder="Type tracking code (e.g. MA-2026-1051)" style="font-family:monospace;font-weight:700;letter-spacing:0.03em;" required>
           </div>
           <button type="submit" class="btn btn-primary" style="height:44px;">${icon('search', '', 16)} Track Request</button>
-          <button type="button" class="btn btn-outline" style="height:44px;" onclick="UI.triggerRefresh()">${icon('refresh', '', 15)} Refresh Status</button>
+          <button type="button" class="btn ${qrScannerOpen ? 'btn-dark' : 'btn-outline'}" style="height:44px;" onclick="toggleTrackQrScanner()">${icon('qr', '', 16)} ${qrScannerOpen ? 'Close QR Scanner' : 'Scan QR Code'}</button>
+          <button type="button" class="btn btn-outline" style="height:44px;" onclick="UI.triggerRefresh()">${icon('refresh', '', 15)} Refresh</button>
         </form>
+        ${qrScannerOpen ? `
+          <div class="qr-scanner-panel" id="qrScannerPanel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+              <div>
+                <strong style="color:var(--navy);font-size:0.92rem;">Scan Tracking QR Code</strong>
+                <div class="small muted">Use your device camera or upload a saved QR code image to load your request instantly.</div>
+              </div>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="startLiveQrCamera()">${icon('camera', '', 14)} Use Camera</button>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                  ${icon('download', '', 14)} Upload QR Image
+                  <input type="file" accept="image/*" style="display:none;" onchange="handleQrImageUpload(event)">
+                </label>
+              </div>
+            </div>
+            <div id="qrCameraContainer" class="qr-video-wrap" style="display:none;">
+              <video id="qrScannerVideo" autoplay playsinline muted></video>
+            </div>
+            <div id="qrScannerStatus" class="small muted" style="margin-top:0.55rem;text-align:center;"></div>
+          </div>
+        ` : ''}
         ${sampleCodes.length > 0 ? `
           <div class="chips" style="margin-top:0.85rem;align-items:center;">
             <span class="small muted" style="font-weight:600;">Recent codes:</span>
@@ -2123,6 +2194,10 @@
                   <strong>${h(found.student_phone)}</strong>
                 </div>
                 <div style="grid-column:1 / -1;">
+                  <span class="muted small" style="display:block;">Gmail Address</span>
+                  <strong>${h(found.student_email || 'Not provided')}</strong>
+                </div>
+                <div style="grid-column:1 / -1;">
                   <span class="muted small" style="display:block;">Primary Concern</span>
                   <strong>${h(found.issue)}</strong>
                 </div>
@@ -2141,6 +2216,31 @@
                   <div style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:8px;padding:0.65rem;margin-top:0.25rem;">
                     ${h(found.details || found.issue)}
                   </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <h3 style="margin:0 0 0.75rem;">Scannable QR Code &amp; Gmail Report</h3>
+              <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
+                <div class="qr-box">
+                  ${global.MedAlertQR ? global.MedAlertQR.renderSvg(Store.getTrackUrl(found.id), 120) : ''}
+                  <span style="font-size:0.68rem;font-weight:700;font-family:monospace;color:var(--navy);">${h(found.id)}</span>
+                </div>
+                <div style="flex:1;min-width:190px;display:flex;flex-direction:column;gap:0.5rem;">
+                  <p class="small muted" style="margin:0;">Scan with any camera/scanner site to open this tracker directly.</p>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="downloadTrackQrPng('${h(found.id)}')">${icon('download', '', 14)} Download QR (.png)</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.sendViaGmail('${h(found.id)}', false)">${icon('mail', '', 14)} Send via Gmail</button>
+                  </div>
+                  ${found.status === 'Completed' ? `
+                    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;padding-top:0.25rem;">
+                      <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.downloadCompletedPdf('${h(found.id)}')">${icon('file-text', '', 14)} Download PDF</button>
+                      <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.sendViaGmail('${h(found.id)}', true)">${icon('mail', '', 14)} Send PDF via Gmail</button>
+                    </div>
+                  ` : `
+                    <span class="badge pending" style="align-self:flex-start;">PDF report unlocks only when Completed</span>
+                  `}
                 </div>
               </div>
             </section>
@@ -2714,13 +2814,157 @@
   }
 
   global.lookupTrackCode = function (code) {
+    stopQrCamera();
+    qrScannerOpen = false;
     trackCode = code;
     renderTrack();
   };
 
   global.copyTrackShareLink = function (code) {
-    const url = `${global.location.origin}${global.location.pathname.replace(/[^/]*$/, '')}track.html?code=${encodeURIComponent(code)}`;
-    global.copyToClipboard(url);
+    global.copyToClipboard(Store.getTrackUrl(code));
+  };
+
+  global.downloadTrackQrPng = function (code) {
+    if (!global.MedAlertQR) return;
+    const url = Store.getTrackUrl(code);
+    global.MedAlertQR.downloadPng(url, `MedAlert_QR_${code}.png`, 420);
+    UI.showToast('success', `Saved QR Code PNG for ${code}.`);
+  };
+
+  function stopQrCamera() {
+    if (qrScanRaf) {
+      cancelAnimationFrame(qrScanRaf);
+      qrScanRaf = null;
+    }
+    if (qrMediaStream) {
+      qrMediaStream.getTracks().forEach(t => t.stop());
+      qrMediaStream = null;
+    }
+  }
+
+  function loadJsQrFallback() {
+    if (typeof global.jsQR === 'function') return Promise.resolve(global.jsQR);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+      s.onload = () => (typeof global.jsQR === 'function' ? resolve(global.jsQR) : reject(new Error('QR decoder unavailable.')));
+      s.onerror = () => reject(new Error('QR decoder unavailable offline.'));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function decodeQrFromCanvasOrBitmap(source, width, height) {
+    if ('BarcodeDetector' in global) {
+      try {
+        const detector = new global.BarcodeDetector({ formats: ['qr_code'] });
+        const found = await detector.detect(source);
+        if (found && found.length > 0 && found[0].rawValue) {
+          return found[0].rawValue;
+        }
+      } catch (e) {
+        // Fall back to canvas + jsQR
+      }
+    }
+    const jsQR = await loadJsQrFallback();
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(source, 0, 0, width, height);
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const res = jsQR(imgData.data, width, height);
+    return res ? res.data : '';
+  }
+
+  function applyScannedQrText(rawText) {
+    const code = global.MedAlertQR ? global.MedAlertQR.extractTrackingCode(rawText) : String(rawText || '').trim();
+    if (!code) return false;
+    stopQrCamera();
+    qrScannerOpen = false;
+    trackCode = code;
+    renderTrack();
+    UI.showToast('success', `QR Code scanned: loaded tracking code ${code}.`);
+    return true;
+  }
+
+  global.toggleTrackQrScanner = function () {
+    if (qrScannerOpen) {
+      stopQrCamera();
+      qrScannerOpen = false;
+    } else {
+      qrScannerOpen = true;
+    }
+    renderTrack();
+  };
+
+  global.startLiveQrCamera = async function () {
+    const statusEl = document.getElementById('qrScannerStatus');
+    const wrap = document.getElementById('qrCameraContainer');
+    const video = document.getElementById('qrScannerVideo');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (statusEl) statusEl.textContent = 'Camera access unavailable in this browser. Please upload a QR Code image instead.';
+      return;
+    }
+    stopQrCamera();
+    try {
+      qrMediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (video) {
+        video.srcObject = qrMediaStream;
+        await video.play();
+      }
+      if (wrap) wrap.style.display = 'block';
+      if (statusEl) statusEl.textContent = 'Point camera at a MedAlert tracking QR code...';
+
+      const scanFrame = async () => {
+        if (!qrMediaStream || !video || video.readyState < 2) {
+          if (qrMediaStream) qrScanRaf = requestAnimationFrame(scanFrame);
+          return;
+        }
+        try {
+          const decoded = await decodeQrFromCanvasOrBitmap(video, video.videoWidth || 320, video.videoHeight || 240);
+          if (decoded && applyScannedQrText(decoded)) return;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err.message || 'Could not scan live camera; try Upload QR Image.';
+          stopQrCamera();
+          return;
+        }
+        qrScanRaf = requestAnimationFrame(scanFrame);
+      };
+      qrScanRaf = requestAnimationFrame(scanFrame);
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Camera permission denied or no camera found. Use Upload QR Image instead.';
+    }
+  };
+
+  global.handleQrImageUpload = async function (event) {
+    const file = event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById('qrScannerStatus');
+    if (statusEl) statusEl.textContent = 'Reading QR code image...';
+    try {
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const decoded = await decodeQrFromCanvasOrBitmap(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+          URL.revokeObjectURL(imgUrl);
+          if (!decoded || !applyScannedQrText(decoded)) {
+            if (statusEl) statusEl.textContent = 'No valid MedAlert QR code detected in that image.';
+            UI.showToast('warning', 'Could not detect a QR code in the uploaded image.');
+          }
+        } catch (err) {
+          URL.revokeObjectURL(imgUrl);
+          if (statusEl) statusEl.textContent = err.message || 'Failed to decode QR image.';
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(imgUrl);
+        if (statusEl) statusEl.textContent = 'Unable to load the selected image.';
+      };
+      img.src = imgUrl;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = 'Failed to read image file.';
+    }
   };
 
   global.switchAdminConsoleTab = function (tab) {

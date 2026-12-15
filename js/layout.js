@@ -100,10 +100,12 @@
         return wrap('<rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="22" x2="9" y2="18"/><line x1="15" y1="22" x2="15" y2="18"/><line x1="9" y1="6" x2="9.01" y2="6"/><line x1="15" y1="6" x2="15.01" y2="6"/><line x1="9" y1="10" x2="9.01" y2="10"/><line x1="15" y1="10" x2="15.01" y2="10"/><line x1="9" y1="14" x2="9.01" y2="14"/><line x1="15" y1="14" x2="15.01" y2="14"/>');
       case 'mail':
         return wrap('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
-      case 'message':
-        return wrap('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>');
-      case 'send':
-        return wrap('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>');
+      case 'qr':
+        return wrap('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="21" y1="14" x2="21" y2="17"/><line x1="14" y1="21" x2="17" y2="21"/><line x1="21" y1="21" x2="21" y2="21"/>');
+      case 'camera':
+        return wrap('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>');
+      case 'file-text':
+        return wrap('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>');
       case 'edit':
         return wrap('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>');
       case 'trash':
@@ -515,6 +517,10 @@
                 <div class="field">
                   <label for="editReqPhone">Contact Phone</label>
                   <input id="editReqPhone" required>
+                </div>
+                <div class="field full">
+                  <label for="editReqEmail">Gmail Address</label>
+                  <input id="editReqEmail" type="email" placeholder="student@gmail.com">
                 </div>
                 <div class="field">
                   <label for="editReqIssue">Primary Concern</label>
@@ -1033,68 +1039,9 @@
           </form>
         </div>
       </div>
-      ${(['mainpage', 'form', 'sent', 'track', 'history'].includes(global.MEDALERT_PAGE || 'mainpage') && !global.MedAlertStore.isStaff()) ? `
-        <div class="student-msg-dock" id="studentMsgDock">
-          <div class="student-msg-panel" id="studentMsgPanel" aria-label="Student Clinic Messaging">
-            <div class="student-msg-head">
-              <div>
-                <div style="font-weight:800;font-size:0.9rem;">Campus Health Messaging</div>
-                <div style="font-size:0.72rem;color:#CBD5E1;">Direct message to Clinic Triage Desk</div>
-              </div>
-              <button type="button" onclick="MedAlertUI.toggleStudentMsg(false)" style="background:none;border:none;color:#CBD5E1;font-size:1.3rem;cursor:pointer;line-height:1;" aria-label="Close messaging">&times;</button>
-            </div>
-            <div class="student-msg-feed" id="studentMsgFeed"></div>
-            <form class="student-msg-form" id="studentMsgForm">
-              <input id="studentMsgCodeInput" placeholder="Request code (optional, e.g. MA-2026-1051)" style="font-size:0.76rem;padding:0.35rem 0.55rem;font-family:monospace;">
-              <div style="display:flex;gap:0.4rem;">
-                <input id="studentMsgTextInput" placeholder="Type message to nurse/clinic..." style="flex:1;font-size:0.82rem;padding:0.45rem 0.65rem;" required>
-                <button type="submit" class="btn btn-primary btn-sm" title="Send message" aria-label="Send message">${icon('send', '', 14)}</button>
-              </div>
-            </form>
-          </div>
-          <button type="button" class="student-msg-fab" id="studentMsgToggleBtn" onclick="MedAlertUI.toggleStudentMsg()" title="Message Campus Health Clinic" aria-label="Message Campus Health Clinic">
-            ${icon('message', '', 21)}
-            <span class="student-msg-count" id="studentMsgBadge" style="display:none;">0</span>
-          </button>
-        </div>
-      ` : ''}
     `;
 
     wireModalEvents();
-    renderStudentMsgFeed();
-  }
-
-  function renderStudentMsgFeed() {
-    const feed = document.getElementById('studentMsgFeed');
-    const badgeEl = document.getElementById('studentMsgBadge');
-    const codeInp = document.getElementById('studentMsgCodeInput');
-    if (!feed) return;
-
-    const Store = global.MedAlertStore;
-    const msgs = Store.getMessages();
-
-    if (badgeEl) {
-      badgeEl.textContent = String(msgs.length);
-      badgeEl.style.display = msgs.length > 0 ? 'grid' : 'none';
-    }
-    if (codeInp && !codeInp.value) {
-      const last = Store.getLastRequest();
-      if (last && last.id) codeInp.value = last.id;
-    }
-
-    feed.innerHTML = msgs.map(m => {
-      const isClinic = m.role === 'clinic';
-      return `
-        <div class="student-msg-bubble ${isClinic ? 'clinic' : 'student'}">
-          <div style="display:flex;justify-content:space-between;gap:0.5rem;font-size:0.68rem;font-weight:700;opacity:0.82;margin-bottom:0.2rem;">
-            <span>${escapeHtml(m.sender)}${m.request_code ? ` &bull; ${escapeHtml(m.request_code)}` : ''}</span>
-            <span>${escapeHtml(m.time || '')}</span>
-          </div>
-          <div>${escapeHtml(m.text)}</div>
-        </div>
-      `;
-    }).join('');
-    feed.scrollTop = feed.scrollHeight;
   }
 
   function refreshResponderSelects() {
@@ -1244,6 +1191,7 @@
         const id = document.getElementById('editReqId').value;
         Store.updateRequest(id, {
           student_name: document.getElementById('editReqStudent').value,
+          student_email: document.getElementById('editReqEmail').value,
           student_phone: document.getElementById('editReqPhone').value,
           issue: global.MedAlertUI.getSelectOrOtherValue('editReqIssue', 'editReqIssueOther'),
           urgency: document.getElementById('editReqUrgency').value,
@@ -1292,23 +1240,6 @@
         renderNotificationsFeed();
         renderHeader(global.MEDALERT_PAGE || 'mainpage');
         showToast('info', 'All notifications marked as read.');
-      });
-    }
-
-    const studentMsgForm = document.getElementById('studentMsgForm');
-    if (studentMsgForm) {
-      studentMsgForm.addEventListener('submit', e => {
-        e.preventDefault();
-        const textInp = document.getElementById('studentMsgTextInput');
-        const codeInp = document.getElementById('studentMsgCodeInput');
-        const text = textInp ? textInp.value.trim() : '';
-        if (!text) return;
-        const reqCode = codeInp ? codeInp.value.trim() : '';
-        Store.sendClinicMessage({ text, request_code: reqCode, role: 'student' });
-        if (textInp) textInp.value = '';
-        renderStudentMsgFeed();
-        renderHeader(global.MEDALERT_PAGE || 'mainpage');
-        showToast('success', 'Message sent to Campus Health Clinic.');
       });
     }
 
@@ -1612,6 +1543,7 @@
     document.getElementById('editReqId').value = r.id;
     document.getElementById('editReqModalTitle').textContent = `Edit ${r.id}`;
     document.getElementById('editReqStudent').value = r.student_name || '';
+    document.getElementById('editReqEmail').value = r.student_email || '';
     document.getElementById('editReqPhone').value = r.student_phone || '';
     global.MedAlertUI.setSelectOrOtherValue('editReqIssue', 'editReqIssueOtherWrap', 'editReqIssueOther', r.issue || 'Feeling unwell');
     document.getElementById('editReqUrgency').value = r.urgency || 'Medium';
@@ -1841,6 +1773,10 @@
           </a>
         </div>
         <div>
+          <span class="muted small" style="display:block;">Gmail Address</span>
+          <strong>${escapeHtml(r.student_email || 'Not provided')}</strong>
+        </div>
+        <div>
           <span class="muted small" style="display:block;">Campus Location</span>
           <strong style="display:inline-flex;align-items:center;gap:0.3rem;">${icon('location', '', 13)} ${escapeHtml(r.location)}</strong>
         </div>
@@ -1849,18 +1785,37 @@
           <strong>${escapeHtml(r.created)}</strong>
         </div>
         <div>
-          <span class="muted small" style="display:block;">Assigned Medical Responder</span>
-          <strong>${escapeHtml(r.assigned_to || 'Awaiting Assignment')}</strong>
-        </div>
-        <div>
           <span class="muted small" style="display:block;">Estimated Arrival (ETA)</span>
           <strong>${escapeHtml(r.eta || 'Updating...')}</strong>
+        </div>
+        <div style="grid-column:1 / -1;">
+          <span class="muted small" style="display:block;">Assigned Medical Responder</span>
+          <strong>${escapeHtml(r.assigned_to || 'Awaiting Assignment')}</strong>
         </div>
         <div style="grid-column:1 / -1;">
           <span class="muted small" style="display:block;">Medicine / Equipment Requested</span>
           <strong style="color:${r.needed_items ? 'var(--primary)' : 'var(--gray-500)'};display:inline-flex;align-items:center;gap:0.3rem;">
             ${icon('package', '', 13)} ${escapeHtml(r.needed_items || 'None specified')}
           </strong>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:0.85rem;">
+        <div style="flex:1;min-width:200px;">
+          <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500);margin-bottom:0.35rem;">Gmail &amp; Incident Report File</div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertUI.sendViaGmail('${escapeHtml(r.id)}', false)">${icon('mail', '', 14)} Send Request via Gmail</button>
+            ${r.status === 'Completed' ? `
+              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.downloadCompletedPdf('${escapeHtml(r.id)}')">${icon('file-text', '', 14)} Download PDF</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.sendViaGmail('${escapeHtml(r.id)}', true)">${icon('mail', '', 14)} Send Completed PDF via Gmail</button>
+            ` : `
+              <span class="badge pending" style="font-size:0.72rem;">PDF unlocks only when Completed</span>
+            `}
+          </div>
+        </div>
+        <div class="qr-box" style="padding:0.45rem;">
+          ${global.MedAlertQR ? global.MedAlertQR.renderSvg(Store.getTrackUrl(r.id), 76) : ''}
+          <span style="font-size:0.65rem;font-weight:700;font-family:monospace;color:var(--navy);">${escapeHtml(r.id)}</span>
         </div>
       </div>
 
@@ -1983,16 +1938,34 @@
     bindOtherSelect,
     getSelectOrOtherValue,
     setSelectOrOtherValue,
-    toggleStudentMsg(forceOpen) {
-      const panel = document.getElementById('studentMsgPanel');
-      if (!panel) return;
-      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !panel.classList.contains('open');
-      panel.classList.toggle('open', shouldOpen);
-      if (shouldOpen) {
-        renderStudentMsgFeed();
-        const inp = document.getElementById('studentMsgTextInput');
-        if (inp) inp.focus();
+    downloadCompletedPdf(id) {
+      const res = global.MedAlertStore.exportCompletedRequestPdf(id);
+      if (!res.ok) {
+        showToast('warning', res.error || 'PDF report is only available when the request status is Completed.');
+        return;
       }
+      showToast('success', `Downloaded ${res.filename}.`);
+    },
+    sendViaGmail(id, withPdf) {
+      const Store = global.MedAlertStore;
+      const r = Store.getRequestById(id);
+      if (!r) return;
+      if (withPdf && r.status !== 'Completed') {
+        showToast('warning', 'PDF file can only be generated and sent when the request status is Completed.');
+        return;
+      }
+      if (withPdf) {
+        const pdfRes = Store.exportCompletedRequestPdf(id);
+        if (!pdfRes.ok) {
+          showToast('warning', pdfRes.error);
+          return;
+        }
+      }
+      const gmailUrl = Store.buildGmailComposeUrl(r, { attachPdf: Boolean(withPdf) });
+      global.open(gmailUrl, '_blank', 'noopener');
+      showToast('success', withPdf
+        ? `Downloaded ${id}.pdf and opened Gmail to send to ${r.student_email || 'recipient'}.`
+        : `Opened Gmail to send request ${id} to ${r.student_email || 'recipient'}.`);
     },
     markNotifRead(id) {
       global.MedAlertStore.markNotifRead(id);
