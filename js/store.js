@@ -574,8 +574,26 @@
       return active || state.requests[0] || null;
     },
 
-    getMetrics() {
+    isAssignedToCurrentUser(reqOrAssignedStr) {
+      const user = this.getUser();
+      if (!user || !user.name) return false;
+      const assigned = typeof reqOrAssignedStr === 'string'
+        ? reqOrAssignedStr
+        : (reqOrAssignedStr && reqOrAssignedStr.assigned_to) || '';
+      if (!assigned) return false;
+      return assigned.toLowerCase().includes(user.name.toLowerCase());
+    },
+
+    getScopedRequests() {
       const reqs = this.getRequests();
+      if (this.isStaff() && !this.isAdmin()) {
+        return reqs.filter(r => this.isAssignedToCurrentUser(r));
+      }
+      return reqs;
+    },
+
+    getMetrics(subset) {
+      const reqs = Array.isArray(subset) ? subset : this.getRequests();
       const activeStatuses = ['Ongoing', 'Responder assigned', 'En route'];
       const total = reqs.length;
       const active = reqs.filter(r => activeStatuses.includes(r.status)).length;
@@ -585,6 +603,10 @@
       const myTarget = user && this.isStaff() ? user.name : 'Elena Vance';
       const myAssignments = reqs.filter(r => (r.assigned_to || '').toLowerCase().includes(myTarget.toLowerCase()));
       return { total, active, highUrgency, completed, myAssignments };
+    },
+
+    getScopedMetrics() {
+      return this.getMetrics(this.getScopedRequests());
     },
 
     createRequest(data) {

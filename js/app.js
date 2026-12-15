@@ -730,8 +730,8 @@
     const main = document.getElementById('app-main');
     if (!main) return;
 
-    const all = Store.getRequests();
-    const metrics = Store.getMetrics();
+    const all = Store.getScopedRequests();
+    const metrics = Store.getScopedMetrics();
     const ongoingStatuses = ['Ongoing', 'Responder assigned', 'En route'];
 
     const filtered = all.filter(r => {
@@ -836,13 +836,14 @@
   // 5. ADMIN DISPATCH DASHBOARD
   // =========================================================================
   function renderAdminSidebar(activeSection) {
-    const metrics = Store.getMetrics();
+    const metrics = Store.getScopedMetrics();
     const eqStats = Store.getEquipmentStats();
     const staffList = Store.getStaff();
     const staffStats = Store.getStaffStats();
     const user = Store.getUser();
+    const isAdmin = Store.isAdmin();
 
-    const quickResp = staffList.slice(0, 3).map(st => {
+    const quickResp = isAdmin ? staffList.slice(0, 3).map(st => {
       const color = st.availability === 'available' ? '#34D399' : (st.availability === 'busy' ? '#60A5FA' : '#94A3B8');
       const label = st.availability === 'available' ? 'Available' : (st.availability === 'busy' ? 'On Call' : 'Off Duty');
       return `
@@ -851,7 +852,7 @@
           <span style="color:${color};font-weight:600;">${label}</span>
         </div>
       `;
-    }).join('');
+    }).join('') : '';
 
     return `
       <aside class="side">
@@ -861,35 +862,34 @@
             <span style="font-weight:800;font-size:1.15rem;color:#fff;">Med<span style="color:#DC2626;">Alert</span></span>
           </div>
 
-          <div class="side-label">Dispatch Operations</div>
+          <div class="side-label">${isAdmin ? 'Dispatch Operations' : 'Medical Support'}</div>
           <nav class="side-nav">
-            ${Store.isAdmin() ? `
+            ${isAdmin ? `
               <a class="side-link ${activeSection === 'admin-console' ? 'active' : ''}" href="admin-console.html">
                 <span>${icon('shield', '', 15)} &nbsp; Admin Control Center</span>
               </a>
-            ` : ''}
-            <a class="side-link ${activeSection === 'queue' ? 'active' : ''}" href="admin.html?tab=queue">
-              <span>${icon('grid', '', 15)} &nbsp; Live Queue</span>
-              ${metrics.active > 0 ? `<span class="side-badge" style="background:var(--primary);">${metrics.active}</span>` : ''}
-            </a>
-            ${!Store.isAdmin() ? `
-              <a class="side-link ${activeSection === 'my_assignments' ? 'active' : ''}" href="admin.html?tab=my_assignments">
-                <span>${icon('user', '', 15)} &nbsp; My Assignments</span>
-                <span class="side-badge">${metrics.myAssignments.length}</span>
+              <a class="side-link ${activeSection === 'queue' ? 'active' : ''}" href="admin.html?tab=queue">
+                <span>${icon('grid', '', 15)} &nbsp; Live Queue</span>
+                ${metrics.active > 0 ? `<span class="side-badge" style="background:var(--primary);">${metrics.active}</span>` : ''}
               </a>
-            ` : ''}
+            ` : `
+              <a class="side-link ${(activeSection === 'my_assignments' || activeSection === 'queue') ? 'active' : ''}" href="admin.html">
+                <span>${icon('user', '', 15)} &nbsp; My Medical Support</span>
+                <span class="side-badge" style="background:var(--primary);">${metrics.total}</span>
+              </a>
+            `}
             <a class="side-link ${activeSection === 'equipment' ? 'active' : ''}" href="equipment.html">
               <span>${icon('bandage', '', 15)} &nbsp; Medical Tools &amp; Equipment</span>
               ${eqStats.alert_count > 0 ? `<span class="side-badge" style="background:var(--amber);">${eqStats.alert_count}</span>` : ''}
             </a>
-            ${Store.isAdmin() ? `
+            ${isAdmin ? `
               <a class="side-link ${activeSection === 'staff' ? 'active' : ''}" href="staff.html">
                 <span>${icon('doctor', '', 15)} &nbsp; Staff Management</span>
                 <span class="side-badge">${staffStats.total}</span>
               </a>
             ` : ''}
             <a class="side-link" href="history.html">
-              <span>${icon('list', '', 15)} &nbsp; Full Incident Log</span>
+              <span>${icon('list', '', 15)} &nbsp; ${isAdmin ? 'Full Incident Log' : 'My Support History'}</span>
               <span class="side-badge">${metrics.total}</span>
             </a>
             <a class="side-link" href="form.html">
@@ -897,10 +897,12 @@
             </a>
           </nav>
 
-          <div class="side-label" style="margin-top:1.25rem;">Quick Responders</div>
-          <div style="font-size:0.78rem;color:#94a3b8;display:flex;flex-direction:column;gap:0.4rem;padding:0 0.5rem;">
-            ${quickResp}
-          </div>
+          ${isAdmin ? `
+            <div class="side-label" style="margin-top:1.25rem;">Quick Responders</div>
+            <div style="font-size:0.78rem;color:#94a3b8;display:flex;flex-direction:column;gap:0.4rem;padding:0 0.5rem;">
+              ${quickResp}
+            </div>
+          ` : ''}
 
           <div class="side-label" style="margin-top:1.25rem;">Active Operator</div>
           <div style="padding:0 0.5rem;font-size:0.82rem;color:#E2E8F0;">
@@ -1150,9 +1152,10 @@
     if (!main) return;
     if (!Store.isStaff()) { renderAuthGate('staff'); return; }
 
-    const metrics = Store.getMetrics();
-    const isMyAssignments = !Store.isAdmin() && adminTab === 'my_assignments';
-    const baseList = isMyAssignments ? metrics.myAssignments : Store.getRequests();
+    const isAdmin = Store.isAdmin();
+    const currentUser = Store.getUser();
+    const baseList = Store.getScopedRequests();
+    const metrics = Store.getScopedMetrics();
     const activeStatuses = ['Ongoing', 'Responder assigned', 'En route'];
 
     const tableList = baseList.filter(r => {
@@ -1168,25 +1171,25 @@
 
     main.innerHTML = `
       <section class="dash">
-        ${renderAdminSidebar(isMyAssignments ? 'my_assignments' : 'queue')}
+        ${renderAdminSidebar(isAdmin ? 'queue' : 'my_assignments')}
 
         <section class="dashmain">
           <div class="dashhead">
             <div>
-              <div class="eyebrow">Clinic Dispatch Console</div>
-              <h1 style="margin:0.2rem 0;">${isMyAssignments ? 'My Active Assignments' : 'Emergency Dispatch & Triage'}</h1>
+              <div class="eyebrow">${isAdmin ? 'Clinic Dispatch Console' : 'Medical Support Portal'}</div>
+              <h1 style="margin:0.2rem 0;">${isAdmin ? 'Emergency Dispatch & Triage' : 'My Assigned Medical Support'}</h1>
               <p class="muted" style="margin:0;">
-                ${isMyAssignments
-                  ? 'Direct response controls for assigned responder cases.'
-                  : 'Monitor incoming campus requests, edit incidents, assign responders, and track resolution.'}
+                ${isAdmin
+                  ? 'Monitor incoming campus requests, edit incidents, assign responders, and track resolution.'
+                  : `Displaying only medical support cases assigned to ${h(currentUser ? currentUser.name : 'you')}.`}
               </p>
             </div>
             <div class="dash-actions">
               <a href="equipment.html" class="btn btn-outline btn-sm">${icon('bandage', '', 15)} Medical Tools &amp; Supplies</a>
-              ${Store.isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export SQL (.sql)</button>` : ''}
-              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportRequestsExcel()">${icon('download', '', 15)} Export Excel (.xlsx)</button>
+              ${isAdmin ? `<button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export SQL (.sql)</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" onclick="exportScopedExcel()">${icon('download', '', 15)} Export Excel (.xlsx)</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 15)} Print Log</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="openSosModal()">${icon('bolt', '', 15)} Test SOS Alert</button>
+              ${isAdmin ? `<button type="button" class="btn btn-danger btn-sm" onclick="openSosModal()">${icon('bolt', '', 15)} Test SOS Alert</button>` : ''}
             </div>
           </div>
 
@@ -1510,8 +1513,17 @@
     if (!main) return;
     if (!Store.isStaff()) { renderAuthGate('staff'); return; }
 
-    const allEq = Store.getEquipment();
-    const eqStats = Store.getEquipmentStats();
+    const isAdmin = Store.isAdmin();
+    const allEq = Store.getEquipment().filter(eq => {
+      if (isAdmin) return true;
+      return !eq.assigned_to || Store.isAssignedToCurrentUser(eq.assigned_to);
+    });
+    const eqStats = isAdmin ? Store.getEquipmentStats() : {
+      total: allEq.length,
+      available: allEq.filter(e => e.status === 'Available').length,
+      in_use: allEq.filter(e => e.status === 'In Use').length,
+      alert_count: allEq.filter(e => e.status === 'Restock Required' || e.status === 'Low Stock' || Number(e.quantity) <= Number(e.minimum_quantity)).length
+    };
 
     const filtered = allEq.filter(eq => {
       if (eqCategoryFilter !== 'all' && eq.category !== eqCategoryFilter) return false;
@@ -3029,7 +3041,7 @@
   };
 
   function getFilteredHistoryRecords() {
-    const all = Store.getRequests();
+    const all = Store.getScopedRequests();
     const ongoingStatuses = ['Ongoing', 'Responder assigned', 'En route'];
     return all.filter(r => {
       if (historyFilter === 'ongoing' && !ongoingStatuses.includes(r.status)) return false;
@@ -3062,6 +3074,12 @@
     const filtered = getFilteredHistoryRecords();
     Store.exportSqlDatabase(filtered);
     UI.showToast('success', `Exported ${filtered.length} history record(s) to SQL (.sql).`);
+  };
+
+  global.exportScopedExcel = function () {
+    const list = Store.getScopedRequests();
+    Store.exportRequestsExcel(list);
+    UI.showToast('success', `Exported ${list.length} record(s) to Excel (.xlsx).`);
   };
 
   global.exportFilteredHistoryExcel = function () {
