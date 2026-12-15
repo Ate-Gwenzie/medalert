@@ -825,10 +825,12 @@
               <span>${icon('grid', '', 15)} &nbsp; Live Queue</span>
               ${metrics.active > 0 ? `<span class="side-badge" style="background:var(--primary);">${metrics.active}</span>` : ''}
             </a>
-            <a class="side-link ${activeSection === 'my_assignments' ? 'active' : ''}" href="admin.html?tab=my_assignments">
-              <span>${icon('user', '', 15)} &nbsp; My Assignments</span>
-              <span class="side-badge">${metrics.myAssignments.length}</span>
-            </a>
+            ${!Store.isAdmin() ? `
+              <a class="side-link ${activeSection === 'my_assignments' ? 'active' : ''}" href="admin.html?tab=my_assignments">
+                <span>${icon('user', '', 15)} &nbsp; My Assignments</span>
+                <span class="side-badge">${metrics.myAssignments.length}</span>
+              </a>
+            ` : ''}
             <a class="side-link ${activeSection === 'equipment' ? 'active' : ''}" href="equipment.html">
               <span>${icon('bandage', '', 15)} &nbsp; Medical Tools &amp; Equipment</span>
               ${eqStats.alert_count > 0 ? `<span class="side-badge" style="background:var(--amber);">${eqStats.alert_count}</span>` : ''}
@@ -1102,7 +1104,8 @@
     if (!Store.isStaff()) { renderAuthGate('staff'); return; }
 
     const metrics = Store.getMetrics();
-    const baseList = adminTab === 'my_assignments' ? metrics.myAssignments : Store.getRequests();
+    const isMyAssignments = !Store.isAdmin() && adminTab === 'my_assignments';
+    const baseList = isMyAssignments ? metrics.myAssignments : Store.getRequests();
     const activeStatuses = ['Ongoing', 'Responder assigned', 'En route'];
 
     const tableList = baseList.filter(r => {
@@ -1118,15 +1121,15 @@
 
     main.innerHTML = `
       <section class="dash">
-        ${renderAdminSidebar(adminTab === 'my_assignments' ? 'my_assignments' : 'queue')}
+        ${renderAdminSidebar(isMyAssignments ? 'my_assignments' : 'queue')}
 
         <section class="dashmain">
           <div class="dashhead">
             <div>
               <div class="eyebrow">Clinic Dispatch Console</div>
-              <h1 style="margin:0.2rem 0;">${adminTab === 'my_assignments' ? 'My Active Assignments' : 'Emergency Dispatch & Triage'}</h1>
+              <h1 style="margin:0.2rem 0;">${isMyAssignments ? 'My Active Assignments' : 'Emergency Dispatch & Triage'}</h1>
               <p class="muted" style="margin:0;">
-                ${adminTab === 'my_assignments'
+                ${isMyAssignments
                   ? 'Direct response controls for assigned responder cases.'
                   : 'Monitor incoming campus requests, edit incidents, assign responders, and track resolution.'}
               </p>
