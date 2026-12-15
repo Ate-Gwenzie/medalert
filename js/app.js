@@ -1153,20 +1153,20 @@
             </div>
           ` : ''}
 
-          <div class="stats" style="margin:0 0 1.5rem;">
+          <div class="stats" style="margin:0 0 1.25rem;">
             <div class="stat" onclick="filterTableByStatus('all')">
               <strong>${metrics.total}</strong>
               <span>Total Requests</span>
             </div>
-            <div class="stat" onclick="filterTableByStatus('active')" style="border-left:4px solid var(--amber);">
+            <div class="stat" onclick="filterTableByStatus('active')">
               <strong style="color:${metrics.active > 0 ? 'var(--amber)' : 'inherit'};">${metrics.active}</strong>
               <span>Active Dispatches</span>
             </div>
-            <div class="stat" onclick="filterTableByUrgency('High')" style="border-left:4px solid var(--primary);">
+            <div class="stat" onclick="filterTableByUrgency('High')">
               <strong style="color:${metrics.highUrgency > 0 ? 'var(--primary)' : 'inherit'};">${metrics.highUrgency}</strong>
               <span>High Urgency</span>
             </div>
-            <div class="stat" onclick="filterTableByStatus('Completed')" style="border-left:4px solid var(--green);">
+            <div class="stat" onclick="filterTableByStatus('Completed')">
               <strong style="color:${metrics.completed > 0 ? 'var(--green)' : 'inherit'};">${metrics.completed}</strong>
               <span>Resolved</span>
             </div>
@@ -1324,22 +1324,22 @@
             </div>
           </div>
 
-          <div class="stats" style="margin:0 0 1.5rem;">
+          <div class="stats" style="margin:0 0 1.25rem;">
             <div class="stat" onclick="filterStaffTableStatus('all')">
               <strong>${staffStats.total}</strong>
-              <span>Total Medical Staff</span>
+              <span>Total Staff</span>
             </div>
-            <div class="stat" onclick="filterStaffTableStatus('available')" style="border-left:4px solid var(--green);">
+            <div class="stat" onclick="filterStaffTableStatus('available')">
               <strong style="color:var(--green);">${staffStats.available}</strong>
-              <span>Available / On Duty</span>
+              <span>Available</span>
             </div>
-            <div class="stat" onclick="filterStaffTableStatus('busy')" style="border-left:4px solid var(--blue);">
+            <div class="stat" onclick="filterStaffTableStatus('busy')">
               <strong style="color:var(--blue);">${staffStats.busy}</strong>
-              <span>Dispatched / Active</span>
+              <span>Dispatched</span>
             </div>
-            <div class="stat" onclick="filterStaffTableStatus('off_duty')" style="border-left:4px solid var(--gray-400);">
+            <div class="stat" onclick="filterStaffTableStatus('off_duty')">
               <strong style="color:var(--gray-500);">${staffStats.off_duty}</strong>
-              <span>Off Duty / Standby</span>
+              <span>Off Duty</span>
             </div>
           </div>
 
@@ -1504,22 +1504,22 @@
             </div>
           ` : ''}
 
-          <div class="stats" style="margin:0 0 1.5rem;">
+          <div class="stats" style="margin:0 0 1.25rem;">
             <div class="stat" onclick="filterEquipmentTableStatus('all')">
               <strong>${eqStats.total}</strong>
-              <span>Total Logged Items</span>
+              <span>Total Items</span>
             </div>
-            <div class="stat" onclick="filterEquipmentTableStatus('Available')" style="border-left:4px solid var(--green);">
+            <div class="stat" onclick="filterEquipmentTableStatus('Available')">
               <strong style="color:var(--green);">${eqStats.available}</strong>
-              <span>Ready for Dispatch</span>
+              <span>Ready</span>
             </div>
-            <div class="stat" onclick="filterEquipmentTableStatus('In Use')" style="border-left:4px solid var(--blue);">
+            <div class="stat" onclick="filterEquipmentTableStatus('In Use')">
               <strong style="color:var(--blue);">${eqStats.in_use}</strong>
-              <span>Currently In Field Use</span>
+              <span>In Use</span>
             </div>
-            <div class="stat" onclick="filterEquipmentTableStatus('Restock Required')" style="border-left:4px solid var(--primary);">
+            <div class="stat" onclick="filterEquipmentTableStatus('Restock Required')">
               <strong style="color:${eqStats.alert_count > 0 ? 'var(--primary)' : 'inherit'};">${eqStats.alert_count}</strong>
-              <span>Supplies Needed</span>
+              <span>Restock Needed</span>
             </div>
           </div>
 

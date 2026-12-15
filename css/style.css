@@ -498,23 +498,32 @@
       margin-bottom: 0.25rem;
     }
 
-    /* Stats Grid */
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
-    .stat {
+    /* Simplified Summary Metric Strip */
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
       background: #fff;
       border: 1px solid var(--gray-200);
       border-radius: var(--radius);
-      padding: 1.2rem;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      margin-top: 1.25rem;
+      overflow: hidden;
     }
-    .stat:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow); }
-    .stat strong { font-size: 1.7rem; font-weight: 800; color: var(--navy); line-height: 1.1; }
-    .stat span { font-size: 0.82rem; font-weight: 600; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat {
+      flex: 1 1 165px;
+      padding: 0.65rem 1rem;
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.5rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      border-right: 1px solid var(--gray-100);
+    }
+    .stat:last-child { border-right: none; }
+    .stat:hover { background: var(--gray-50); }
+    .stat strong { font-size: 1.15rem; font-weight: 800; color: var(--navy); line-height: 1.1; }
+    .stat span { font-size: 0.8rem; font-weight: 600; color: var(--gray-600); }
 
     /* Badges */
     .badge {
@@ -1014,7 +1023,8 @@
       .formgrid { grid-template-columns: 1fr; }
       .full { grid-column: auto; }
       .urgency-selector { grid-template-columns: 1fr; }
-      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stats { display: grid; grid-template-columns: repeat(2, 1fr); }
+      .stat { border-right: 1px solid var(--gray-100); border-bottom: 1px solid var(--gray-100); }
       .login-left { padding: 2rem 1.5rem; }
       .login-right { padding: 2rem 1.5rem; }
       .mobile-nav {
