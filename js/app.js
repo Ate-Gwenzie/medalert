@@ -195,17 +195,35 @@
   // =========================================================================
   // 2. FORM VIEW (New Medical Request Intake)
   // =========================================================================
+  function parseFullName(fullName) {
+    const parts = (fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return { first: '', middle: '', last: '' };
+    if (parts.length === 1) return { first: parts[0], middle: '', last: '' };
+    if (parts.length === 2) return { first: parts[0], middle: '', last: parts[1] };
+    return { first: parts[0], middle: parts[1], last: parts.slice(2).join(' ') };
+  }
+
+  function formatFullName(first, middle, last) {
+    const f = (first || '').trim();
+    const l = (last || '').trim();
+    let m = (middle || '').trim();
+    if (m && m.length === 1) m = `${m.toUpperCase()}.`;
+    return [f, m, l].filter(Boolean).join(' ');
+  }
+
   function renderForm() {
     const main = document.getElementById('app-main');
     if (!main) return;
     const user = Store.getUser();
+    const parsedName = parseFullName(user ? user.name : '');
+    let currentFormStep = 1;
 
     main.innerHTML = `
       <div class="page-head">
         <div>
           <div class="eyebrow">Assistance Intake</div>
           <h1>Request Medical Assistance</h1>
-          <p class="muted" style="margin:0;">Provide your location and symptoms so the on-duty medical response team can triage effectively.</p>
+          <p class="muted" style="margin:0;">Complete the 3 steps below so the on-duty medical response team can triage effectively.</p>
         </div>
         <div style="display:flex;gap:0.5rem;">
           <button type="button" class="btn btn-outline btn-sm" onclick="fillSampleForm('asthma')">${icon('bolt', '', 14)} Fill Sample (Asthma)</button>
@@ -217,116 +235,191 @@
 
       <div class="grid cols">
         <form class="card" id="medicalRequestForm" novalidate>
-          <div class="formgrid">
-            <div class="field">
-              <label for="student_name">Your Name</label>
-              <input id="student_name" name="student_name" value="${h(user ? user.name : '')}" placeholder="Enter your full name" required>
-            </div>
-            <div class="field">
-              <label for="student_phone">Contact Phone Number</label>
-              <input id="student_phone" name="student_phone" value="${h(user && user.phone ? user.phone : '')}" placeholder="e.g. (555) 000-0000" required>
+          <!-- 3-Step Wizard Stepper -->
+          <div class="wizard-stepper" role="tablist" aria-label="Medical Request Steps">
+            <button type="button" class="wizard-step active" id="wstep-btn-1" onclick="goFormStep(1)">
+              <span class="wizard-num">1</span>
+              <span>
+                <span style="display:block;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.75;">Step 1</span>
+                Patient Details
+              </span>
+            </button>
+            <button type="button" class="wizard-step" id="wstep-btn-2" onclick="goFormStep(2)">
+              <span class="wizard-num">2</span>
+              <span>
+                <span style="display:block;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.75;">Step 2</span>
+                Concern &amp; Location
+              </span>
+            </button>
+            <button type="button" class="wizard-step" id="wstep-btn-3" onclick="goFormStep(3)">
+              <span class="wizard-num">3</span>
+              <span>
+                <span style="display:block;font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.75;">Step 3</span>
+                Urgency &amp; Supplies
+              </span>
+            </button>
+          </div>
+
+          <!-- STEP 1: PATIENT DETAILS -->
+          <div id="form-step-1" class="form-step-panel">
+            <div style="margin-bottom:1.1rem;">
+              <h2 style="margin:0 0 0.2rem;font-size:1.15rem;">Step 1: Enter Patient Details</h2>
+              <p class="small muted" style="margin:0;">Provide the patient's name and contact phone number for responder coordination.</p>
             </div>
 
-            <div class="field full">
-              <label for="issue">Primary Concern / Issue Type</label>
-              <select id="issue" name="issue" required onchange="updateUrgencyRecommendation(this.value)">
-                <option value="">-- Select an issue type --</option>
-                <option value="Feeling unwell">Feeling unwell / Dizziness / Nausea</option>
-                <option value="Injury">Physical Injury / Fall / Fracture</option>
-                <option value="Pain">Severe Pain / Acute Discomfort</option>
-                <option value="Breathing concern">Breathing concern / Asthma attack</option>
-                <option value="Allergic reaction">Allergic reaction / Swelling</option>
-                <option value="Other">Other Medical Issue</option>
-              </select>
-              <div class="chips">
-                <span class="chip" onclick="quickSelectConcern('Breathing concern', 'High', 'Shortness of breath and wheezing.')">${icon('lungs', '', 14)} Asthma Flare</span>
-                <span class="chip" onclick="quickSelectConcern('Injury', 'Medium', 'Sprained ankle with severe swelling.')">${icon('bandage', '', 14)} Sprained Ankle</span>
-                <span class="chip" onclick="quickSelectConcern('Feeling unwell', 'High', 'Lightheadedness, dizziness, and cold sweats.')">${icon('pulse', '', 14)} Dizziness / Faint</span>
-                <span class="chip" onclick="quickSelectConcern('Allergic reaction', 'High', 'Hives, facial itching, and lip swelling.')">${icon('warning', '', 14)} Allergic Reaction</span>
+            <div class="formgrid">
+              <div class="name-row-3">
+                <div class="field">
+                  <label for="first_name">First Name *</label>
+                  <input id="first_name" name="first_name" value="${h(parsedName.first)}" placeholder="e.g. Jordan" required>
+                </div>
+                <div class="field">
+                  <label for="middle_initial">M.I. <span class="small muted" style="font-weight:500;">(Optional)</span></label>
+                  <input id="middle_initial" name="middle_initial" value="${h(parsedName.middle)}" placeholder="e.g. A." maxlength="4">
+                </div>
+                <div class="field">
+                  <label for="last_name">Last Name *</label>
+                  <input id="last_name" name="last_name" value="${h(parsedName.last)}" placeholder="e.g. Miller" required>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="student_phone">Contact Phone Number *</label>
+                <input id="student_phone" name="student_phone" value="${h(user && user.phone ? user.phone : '')}" placeholder="e.g. (555) 000-0000" required>
               </div>
             </div>
 
-            <div class="field full">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <label for="location">Exact Campus Location</label>
-                <button type="button" class="btn btn-outline btn-sm" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="detectLocation()">
-                  ${icon('location', '', 13)} Use My Location
-                </button>
-              </div>
-              <input id="location" name="location" placeholder="e.g. Science Complex • 3rd Floor Lab 302" required>
-              <div class="chips">
-                <span class="chip" onclick="setLocation('Main Campus • Library 2nd Floor Quiet Study')">${icon('book', '', 14)} Library 2nd Fl</span>
-                <span class="chip" onclick="setLocation('Science Complex • Lab 302')">${icon('microscope', '', 14)} Science Lab 302</span>
-                <span class="chip" onclick="setLocation('Campus Recreation • Gymnasium Court B')">${icon('basketball', '', 14)} Gym Court B</span>
-                <span class="chip" onclick="setLocation('Student Union • Main Dining Area')">${icon('burger', '', 14)} Student Union</span>
-                <span class="chip" onclick="setLocation('North Dormitories • Quad Lawn')">${icon('building', '', 14)} North Quad</span>
-              </div>
-            </div>
-
-            <div class="field full">
-              <label for="symptoms">Symptoms or What is Happening</label>
-              <textarea id="symptoms" name="symptoms" placeholder="Describe symptoms: e.g. when it started, severity, whether you can walk or sit comfortably..."></textarea>
-            </div>
-
-            <div class="field full">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
-                <label for="needed_items">Medicine / Equipment Needed <span class="small muted" style="font-weight:500;">(Optional)</span></label>
-                <span class="small muted">Click items to add or type your own</span>
-              </div>
-              <input id="needed_items" name="needed_items" placeholder="Optional: e.g. Asthma Inhaler, Ice Pack, Bandages, Wheelchair...">
-              <div class="chips" id="neededItemsChips">
-                <span class="chip" onclick="toggleNeededItem('Asthma Inhaler / Nebulizer')">${icon('lungs', '', 14)} Inhaler / Nebulizer</span>
-                <span class="chip" onclick="toggleNeededItem('Ice Pack / Cold Compress')">${icon('package', '', 14)} Ice Pack</span>
-                <span class="chip" onclick="toggleNeededItem('Bandages & Antiseptic')">${icon('bandage', '', 14)} Bandages &amp; Antiseptic</span>
-                <span class="chip" onclick="toggleNeededItem('Pain Reliever')">${icon('pulse', '', 14)} Pain Reliever</span>
-                <span class="chip" onclick="toggleNeededItem('Epinephrine / Antihistamine')">${icon('warning', '', 14)} Allergy / Epi-Kit</span>
-                <span class="chip" onclick="toggleNeededItem('Wheelchair / Crutches')">${icon('user', '', 14)} Wheelchair / Crutches</span>
-                <span class="chip" onclick="toggleNeededItem('Portable Oxygen Kit')">${icon('siren', '', 14)} Oxygen Kit</span>
-              </div>
-            </div>
-
-            <div class="field full">
-              <label>Urgency Level</label>
-              <div class="urgency-selector" id="urgencySelector">
-                <label class="urg-option" id="opt-low" onclick="selectUrgency('Low')">
-                  <input type="radio" name="urgency" value="Low">
-                  <div class="urg-title">
-                    <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-green', '', 12)} Low Urgency</span>
-                    <span class="badge urg-low">Routine</span>
-                  </div>
-                  <div class="urg-desc">Minor cuts, mild headache, advice, non-urgent assistance.</div>
-                </label>
-                <label class="urg-option selected-med" id="opt-med" onclick="selectUrgency('Medium')">
-                  <input type="radio" name="urgency" value="Medium" checked>
-                  <div class="urg-title">
-                    <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-yellow', '', 12)} Medium Urgency</span>
-                    <span class="badge urg-med">Standard</span>
-                  </div>
-                  <div class="urg-desc">Sprains, persistent dizziness, moderate bleeding, severe nausea.</div>
-                </label>
-                <label class="urg-option" id="opt-high" onclick="selectUrgency('High')">
-                  <input type="radio" name="urgency" value="High">
-                  <div class="urg-title">
-                    <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-red', '', 12)} High Urgency</span>
-                    <span class="badge urg-high">Critical</span>
-                  </div>
-                  <div class="urg-desc">Chest pain, breathing distress, unconsciousness, severe trauma.</div>
-                </label>
-              </div>
-            </div>
-
-            <div class="field full">
-              <label for="details">Additional Notes for Responders (Optional)</label>
-              <textarea id="details" name="details" placeholder="Any access codes, allergies, emergency contacts, or landmarks to help responders find you quickly..."></textarea>
+            <div class="wizard-footer">
+              <a class="btn btn-outline" href="mainpage.html">Cancel</a>
+              <button type="button" class="btn btn-primary" onclick="goFormStep(2)">Next: Concern &amp; Location &rarr;</button>
             </div>
           </div>
 
-          <div style="display:flex;gap:0.85rem;flex-wrap:wrap;margin-top:1.5rem;align-items:center;">
-            <button class="btn btn-primary" type="submit" id="submitRequestBtn">Send Medical Request &rarr;</button>
-            <a class="btn btn-outline" href="mainpage.html">Cancel</a>
-            <span class="small muted" style="margin-left:auto;display:inline-flex;align-items:center;gap:0.3rem;">
-              ${icon('lock', '', 13)} Confidential campus health triage.
-            </span>
+          <!-- STEP 2: MEDICAL CONCERN & LOCATION -->
+          <div id="form-step-2" class="form-step-panel" style="display:none;">
+            <div style="margin-bottom:1.1rem;">
+              <h2 style="margin:0 0 0.2rem;font-size:1.15rem;">Step 2: Medical Concern &amp; Campus Location</h2>
+              <p class="small muted" style="margin:0;">Tell the clinic what is happening and where responders should meet you.</p>
+            </div>
+
+            <div class="formgrid">
+              <div class="field full">
+                <label for="issue">Primary Concern / Issue Type *</label>
+                <select id="issue" name="issue" required onchange="updateUrgencyRecommendation(this.value)">
+                  <option value="">-- Select an issue type --</option>
+                  <option value="Feeling unwell">Feeling unwell / Dizziness / Nausea</option>
+                  <option value="Injury">Physical Injury / Fall / Fracture</option>
+                  <option value="Pain">Severe Pain / Acute Discomfort</option>
+                  <option value="Breathing concern">Breathing concern / Asthma attack</option>
+                  <option value="Allergic reaction">Allergic reaction / Swelling</option>
+                  <option value="Other">Other Medical Issue</option>
+                </select>
+                <div class="chips">
+                  <span class="chip" onclick="quickSelectConcern('Breathing concern', 'High', 'Shortness of breath and wheezing.')">${icon('lungs', '', 14)} Asthma Flare</span>
+                  <span class="chip" onclick="quickSelectConcern('Injury', 'Medium', 'Sprained ankle with severe swelling.')">${icon('bandage', '', 14)} Sprained Ankle</span>
+                  <span class="chip" onclick="quickSelectConcern('Feeling unwell', 'High', 'Lightheadedness, dizziness, and cold sweats.')">${icon('pulse', '', 14)} Dizziness / Faint</span>
+                  <span class="chip" onclick="quickSelectConcern('Allergic reaction', 'High', 'Hives, facial itching, and lip swelling.')">${icon('warning', '', 14)} Allergic Reaction</span>
+                </div>
+              </div>
+
+              <div class="field full">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <label for="location">Exact Campus Location *</label>
+                  <button type="button" class="btn btn-outline btn-sm" style="padding:0.2rem 0.5rem;font-size:0.75rem;" onclick="detectLocation()">
+                    ${icon('location', '', 13)} Use My Location
+                  </button>
+                </div>
+                <input id="location" name="location" placeholder="e.g. Science Complex • 3rd Floor Lab 302" required>
+                <div class="chips">
+                  <span class="chip" onclick="setLocation('Main Campus • Library 2nd Floor Quiet Study')">${icon('book', '', 14)} Library 2nd Fl</span>
+                  <span class="chip" onclick="setLocation('Science Complex • Lab 302')">${icon('microscope', '', 14)} Science Lab 302</span>
+                  <span class="chip" onclick="setLocation('Campus Recreation • Gymnasium Court B')">${icon('basketball', '', 14)} Gym Court B</span>
+                  <span class="chip" onclick="setLocation('Student Union • Main Dining Area')">${icon('burger', '', 14)} Student Union</span>
+                  <span class="chip" onclick="setLocation('North Dormitories • Quad Lawn')">${icon('building', '', 14)} North Quad</span>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="symptoms">Symptoms or What is Happening <span class="small muted" style="font-weight:500;">(Optional)</span></label>
+                <textarea id="symptoms" name="symptoms" placeholder="Describe symptoms: e.g. when it started, severity, whether you can walk or sit comfortably..."></textarea>
+              </div>
+            </div>
+
+            <div class="wizard-footer">
+              <button type="button" class="btn btn-outline" onclick="goFormStep(1)">&larr; Back</button>
+              <button type="button" class="btn btn-primary" onclick="goFormStep(3)">Next: Urgency &amp; Supplies &rarr;</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: URGENCY, MEDICINE/EQUIPMENT & SUBMIT -->
+          <div id="form-step-3" class="form-step-panel" style="display:none;">
+            <div style="margin-bottom:1.1rem;">
+              <h2 style="margin:0 0 0.2rem;font-size:1.15rem;">Step 3: Urgency Level, Supplies &amp; Review</h2>
+              <p class="small muted" style="margin:0;">Select urgency, request any optional medicine or equipment, and submit your request.</p>
+            </div>
+
+            <div class="formgrid">
+              <div class="field full">
+                <label>Urgency Level *</label>
+                <div class="urgency-selector" id="urgencySelector">
+                  <label class="urg-option" id="opt-low" onclick="selectUrgency('Low')">
+                    <input type="radio" name="urgency" value="Low">
+                    <div class="urg-title">
+                      <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-green', '', 12)} Low Urgency</span>
+                      <span class="badge urg-low">Routine</span>
+                    </div>
+                    <div class="urg-desc">Minor cuts, mild headache, advice, non-urgent assistance.</div>
+                  </label>
+                  <label class="urg-option selected-med" id="opt-med" onclick="selectUrgency('Medium')">
+                    <input type="radio" name="urgency" value="Medium" checked>
+                    <div class="urg-title">
+                      <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-yellow', '', 12)} Medium Urgency</span>
+                      <span class="badge urg-med">Standard</span>
+                    </div>
+                    <div class="urg-desc">Sprains, persistent dizziness, moderate bleeding, severe nausea.</div>
+                  </label>
+                  <label class="urg-option" id="opt-high" onclick="selectUrgency('High')">
+                    <input type="radio" name="urgency" value="High">
+                    <div class="urg-title">
+                      <span style="display:inline-flex;align-items:center;gap:0.35rem;">${icon('dot-red', '', 12)} High Urgency</span>
+                      <span class="badge urg-high">Critical</span>
+                    </div>
+                    <div class="urg-desc">Chest pain, breathing distress, unconsciousness, severe trauma.</div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field full">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
+                  <label for="needed_items">Medicine / Equipment Needed <span class="small muted" style="font-weight:500;">(Optional)</span></label>
+                  <span class="small muted">Click items to add or type your own</span>
+                </div>
+                <input id="needed_items" name="needed_items" placeholder="Optional: e.g. Asthma Inhaler, Ice Pack, Bandages, Wheelchair...">
+                <div class="chips" id="neededItemsChips">
+                  <span class="chip" onclick="toggleNeededItem('Asthma Inhaler / Nebulizer')">${icon('lungs', '', 14)} Inhaler / Nebulizer</span>
+                  <span class="chip" onclick="toggleNeededItem('Ice Pack / Cold Compress')">${icon('package', '', 14)} Ice Pack</span>
+                  <span class="chip" onclick="toggleNeededItem('Bandages & Antiseptic')">${icon('bandage', '', 14)} Bandages &amp; Antiseptic</span>
+                  <span class="chip" onclick="toggleNeededItem('Pain Reliever')">${icon('pulse', '', 14)} Pain Reliever</span>
+                  <span class="chip" onclick="toggleNeededItem('Epinephrine / Antihistamine')">${icon('warning', '', 14)} Allergy / Epi-Kit</span>
+                  <span class="chip" onclick="toggleNeededItem('Wheelchair / Crutches')">${icon('user', '', 14)} Wheelchair / Crutches</span>
+                  <span class="chip" onclick="toggleNeededItem('Portable Oxygen Kit')">${icon('siren', '', 14)} Oxygen Kit</span>
+                </div>
+              </div>
+
+              <div class="field full">
+                <label for="details">Additional Notes for Responders <span class="small muted" style="font-weight:500;">(Optional)</span></label>
+                <textarea id="details" name="details" placeholder="Any access codes, allergies, emergency contacts, or landmarks to help responders find you quickly..."></textarea>
+              </div>
+
+              <div class="field full">
+                <div id="formReviewBox" style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:10px;padding:0.9rem 1rem;font-size:0.84rem;"></div>
+              </div>
+            </div>
+
+            <div class="wizard-footer">
+              <button type="button" class="btn btn-outline" onclick="goFormStep(2)">&larr; Back</button>
+              <button class="btn btn-primary" type="submit" id="submitRequestBtn">Send Medical Request &rarr;</button>
+            </div>
           </div>
         </form>
 
@@ -390,10 +483,111 @@
       </div>
     `;
 
+    function showFormErrors(errs) {
+      const errBanner = document.getElementById('formErrorBanner');
+      if (!errBanner) return;
+      if (!errs || errs.length === 0) {
+        errBanner.style.display = 'none';
+        errBanner.innerHTML = '';
+        return;
+      }
+      errBanner.style.display = 'flex';
+      errBanner.innerHTML = `
+        <div class="alert-banner-text">
+          <span class="alert-icon">${icon('warning', '', 20)}</span>
+          <div>
+            <strong style="color:var(--primary);">Please correct the following:</strong>
+            <ul style="margin:0.25rem 0 0;padding-left:1.25rem;font-size:0.85rem;color:#991B1B;">
+              ${errs.map(er => `<li>${h(er)}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      `;
+      errBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function validateFormStep(stepNum) {
+      const errs = [];
+      if (stepNum === 1) {
+        if (!document.getElementById('first_name').value.trim()) errs.push('Please enter the patient first name.');
+        if (!document.getElementById('last_name').value.trim()) errs.push('Please enter the patient last name.');
+        if (!document.getElementById('student_phone').value.trim()) errs.push('Please enter a contact phone number.');
+      } else if (stepNum === 2) {
+        if (!document.getElementById('issue').value.trim()) errs.push('Please select a primary concern type.');
+        if (!document.getElementById('location').value.trim()) errs.push('Please enter your exact campus location.');
+      }
+      return errs;
+    }
+
+    global.updateFormReview = function () {
+      const box = document.getElementById('formReviewBox');
+      if (!box) return;
+      const fullName = formatFullName(
+        document.getElementById('first_name').value,
+        document.getElementById('middle_initial').value,
+        document.getElementById('last_name').value
+      ) || 'Not entered';
+      const phone = document.getElementById('student_phone').value.trim() || 'Not entered';
+      const issue = document.getElementById('issue').value.trim() || 'Not selected';
+      const loc = document.getElementById('location').value.trim() || 'Not entered';
+      box.innerHTML = `
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--gray-500);margin-bottom:0.45rem;">Request Summary</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1rem;">
+          <div><span class="muted">Patient:</span> <strong>${h(fullName)}</strong></div>
+          <div><span class="muted">Phone:</span> <strong>${h(phone)}</strong></div>
+          <div><span class="muted">Concern:</span> <strong>${h(issue)}</strong></div>
+          <div><span class="muted">Location:</span> <strong>${h(loc)}</strong></div>
+        </div>
+      `;
+    };
+
+    global.goFormStep = function (targetStep) {
+      if (targetStep > currentFormStep) {
+        for (let s = currentFormStep; s < targetStep; s++) {
+          const errs = validateFormStep(s);
+          if (errs.length > 0) {
+            if (s !== currentFormStep) global.goFormStep(s);
+            showFormErrors(errs);
+            return;
+          }
+        }
+      }
+      showFormErrors([]);
+      currentFormStep = targetStep;
+      [1, 2, 3].forEach(n => {
+        const panel = document.getElementById(`form-step-${n}`);
+        const btn = document.getElementById(`wstep-btn-${n}`);
+        if (panel) panel.style.display = n === targetStep ? 'block' : 'none';
+        if (btn) {
+          btn.classList.remove('active', 'done');
+          if (n === targetStep) btn.classList.add('active');
+          else if (n < targetStep) btn.classList.add('done');
+        }
+      });
+      if (targetStep === 3) global.updateFormReview();
+    };
+
     const form = document.getElementById('medicalRequestForm');
     form.addEventListener('submit', e => {
       e.preventDefault();
-      const studentName = document.getElementById('student_name').value.trim();
+      const step1Errs = validateFormStep(1);
+      if (step1Errs.length > 0) {
+        global.goFormStep(1);
+        showFormErrors(step1Errs);
+        return;
+      }
+      const step2Errs = validateFormStep(2);
+      if (step2Errs.length > 0) {
+        global.goFormStep(2);
+        showFormErrors(step2Errs);
+        return;
+      }
+
+      const studentName = formatFullName(
+        document.getElementById('first_name').value,
+        document.getElementById('middle_initial').value,
+        document.getElementById('last_name').value
+      );
       const studentPhone = document.getElementById('student_phone').value.trim();
       const issue = document.getElementById('issue').value.trim();
       const location = document.getElementById('location').value.trim();
@@ -402,29 +596,6 @@
       const details = document.getElementById('details').value.trim();
       const urgEl = form.querySelector('input[name="urgency"]:checked');
       const urgency = urgEl ? urgEl.value : 'Medium';
-
-      const errs = [];
-      if (!studentName) errs.push('Please enter your name.');
-      if (!issue) errs.push('Please select a valid primary concern type.');
-      if (!location) errs.push('Please enter your current campus location.');
-
-      const errBanner = document.getElementById('formErrorBanner');
-      if (errs.length > 0) {
-        errBanner.style.display = 'flex';
-        errBanner.innerHTML = `
-          <div class="alert-banner-text">
-            <span class="alert-icon">${icon('warning', '', 20)}</span>
-            <div>
-              <strong style="color:var(--primary);">Please correct the following:</strong>
-              <ul style="margin:0.25rem 0 0;padding-left:1.25rem;font-size:0.85rem;color:#991B1B;">
-                ${errs.map(er => `<li>${h(er)}</li>`).join('')}
-              </ul>
-            </div>
-          </div>
-        `;
-        errBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
 
       const req = Store.createRequest({
         student_name: studentName,
@@ -1518,7 +1689,9 @@
 
   global.fillSampleForm = function (type) {
     if (type === 'asthma') {
-      document.getElementById('student_name').value = 'Jordan Miller';
+      document.getElementById('first_name').value = 'Jordan';
+      document.getElementById('middle_initial').value = 'A.';
+      document.getElementById('last_name').value = 'Miller';
       document.getElementById('student_phone').value = '(555) 723-9941';
       document.getElementById('issue').value = 'Breathing concern';
       document.getElementById('location').value = 'Science Complex • 3rd Floor Lab 302';
@@ -1527,7 +1700,9 @@
       document.getElementById('details').value = 'Lab instructor is present. Please bring emergency nebulizer.';
       global.selectUrgency('High');
     } else if (type === 'injury') {
-      document.getElementById('student_name').value = 'Casey Brooks';
+      document.getElementById('first_name').value = 'Casey';
+      document.getElementById('middle_initial').value = '';
+      document.getElementById('last_name').value = 'Brooks';
       document.getElementById('student_phone').value = '(555) 431-8890';
       document.getElementById('issue').value = 'Injury';
       document.getElementById('location').value = 'Campus Recreation • Gymnasium Court B';
@@ -1536,6 +1711,8 @@
       document.getElementById('details').value = 'Sitting on bench by court entrance. Need cold compress and wheelchair.';
       global.selectUrgency('Medium');
     }
+    if (typeof global.updateFormReview === 'function') global.updateFormReview();
+    UI.showToast('info', 'Sample details filled across all 3 steps.');
   };
 
   global.filterHistory = function (filter) {
