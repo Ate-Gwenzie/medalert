@@ -1242,9 +1242,10 @@
       return parsed;
     },
 
-    exportSqlDatabase() {
+    exportSqlDatabase(subset) {
       const st = loadState();
       const sqlStr = v => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`);
+      const requestsToExport = Array.isArray(subset) ? subset : (st.requests || []);
       const lines = [
         `-- MedAlert Database Export (Generated ${new Date().toISOString()})`,
         '-- Compatible with MySQL / MariaDB',
@@ -1267,7 +1268,7 @@
 
       lines.push('', '-- Medical Requests & Incident History');
       lines.push('CREATE TABLE IF NOT EXISTS `medical_requests` (`request_code` VARCHAR(40) PRIMARY KEY, `student_name` VARCHAR(150), `student_phone` VARCHAR(40), `issue` VARCHAR(120), `location` VARCHAR(255), `needed_items` TEXT, `urgency` VARCHAR(20), `status` VARCHAR(40), `eta` VARCHAR(40), `assigned_to` VARCHAR(150), `created` VARCHAR(80), `details` TEXT);');
-      (st.requests || []).forEach(r => {
+      requestsToExport.forEach(r => {
         lines.push(`INSERT INTO \`medical_requests\` VALUES (${sqlStr(r.id)}, ${sqlStr(r.student_name)}, ${sqlStr(r.student_phone)}, ${sqlStr(r.issue)}, ${sqlStr(r.location)}, ${sqlStr(r.needed_items || '')}, ${sqlStr(r.urgency)}, ${sqlStr(r.status)}, ${sqlStr(r.eta || '')}, ${sqlStr(r.assigned_to || '')}, ${sqlStr(r.created)}, ${sqlStr(r.details || '')});`);
       });
 
@@ -1284,17 +1285,20 @@
       });
 
       const blob = new Blob([lines.join('\n')], { type: 'application/sql;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `medalert_database_${new Date().toISOString().slice(0, 10)}.sql`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      if (typeof document !== 'undefined') {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `medalert_database_${new Date().toISOString().slice(0, 10)}.sql`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      return blob;
     },
 
-    exportRequestsCsv(subset) {
+    exportRequestsExcel(subset) {
       const list = Array.isArray(subset) ? subset : this.getRequests();
       const rows = [
         ['ID', 'Student Name', 'Contact Phone', 'Issue', 'Location', 'Medicine / Equipment Needed', 'Urgency', 'Status', 'Assigned Responder', 'Created At', 'Details']
@@ -1304,30 +1308,165 @@
           r.id,
           r.student_name || 'N/A',
           r.student_phone || 'N/A',
-          r.issue,
-          r.location,
+          r.issue || '',
+          r.location || '',
           r.needed_items || 'None specified',
-          r.urgency,
-          r.status,
+          r.urgency || '',
+          r.status || '',
           r.assigned_to || 'Unassigned',
-          r.created,
+          r.created || '',
           r.details || ''
         ]);
       });
 
-      const csvContent = rows
-        .map(cols => cols.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
-        .join('\r\n');
+      const escXml = v => String(v === null || v === undefined ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
 
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `medalert_incidents_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const colName = idx => {
+        let s = '';
+        let n = idx + 1;
+        while (n > 0) {
+          const rem = (n - 1) % 26;
+          s = String.fromCharCode(65 + rem) + s;
+          n = Math.floor((n - 1) / 26);
+        }
+        return s;
+      };
+
+      const sheetRowsXml = rows.map((row, rIdx) => {
+        const cells = row.map((val, cIdx) => {
+          const ref = `${colName(cIdx)}${rIdx + 1}`;
+          return `<c r="${ref}" t="inlineStr"><is><t>${escXml(val)}</t></is></c>`;
+        }).join('');
+        return `<row r="${rIdx + 1}">${cells}</row>`;
+      }).join('');
+
+      const files = [
+        {
+          name: '[Content_Types].xml',
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            '</Types>'
+        },
+        {
+          name: '_rels/.rels',
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: 'xl/workbook.xml',
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+            '<sheets><sheet name="Incidents" sheetId="1" r:id="rId1"/></sheets>' +
+            '</workbook>'
+        },
+        {
+          name: 'xl/_rels/workbook.xml.rels',
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: 'xl/worksheets/sheet1.xml',
+          data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+            `<sheetData>${sheetRowsXml}</sheetData>` +
+            '</worksheet>'
+        }
+      ];
+
+      // Build valid STORE-mode ZIP archive for genuine .xlsx output
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c >>> 0;
+      }
+      const crc32 = bytes => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+
+      const enc = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      files.forEach(f => {
+        const nameBytes = enc.encode(f.name);
+        const dataBytes = enc.encode(f.data);
+        const crc = crc32(dataBytes);
+
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034B50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014B50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+
+        localParts.push(lh, dataBytes);
+        centralParts.push(ch);
+        offset += lh.length + dataBytes.length;
+      });
+
+      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054B50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+
+      const blob = new Blob([...localParts, ...centralParts, eocd], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      if (typeof document !== 'undefined') {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `medalert_incidents_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      return blob;
+    },
+
+    exportRequestsCsv(subset) {
+      return this.exportSqlDatabase(subset);
     }
   };
 

@@ -715,11 +715,11 @@
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;" class="no-print">
           <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 15)} Print Report</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="exportFilteredHistoryCsv()">${icon('download', '', 15)} Export CSV</button>
           ${Store.isAdmin() ? `
-            <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export DB (.sql)</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="exportFilteredHistorySql()">${icon('download', '', 15)} Export SQL (.sql)</button>
           ` : ''}
-          <a class="btn btn-primary btn-sm" href="form.html">${icon('plus', '', 15)} New Request</a>
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportFilteredHistoryExcel()">${icon('download', '', 15)} Export Excel (.xlsx)</button>
+          <a class="btn btn-outline btn-sm" href="form.html">${icon('plus', '', 15)} New Request</a>
         </div>
       </div>
 
@@ -1133,8 +1133,8 @@
             </div>
             <div class="dash-actions">
               <a href="equipment.html" class="btn btn-outline btn-sm">${icon('bandage', '', 15)} Medical Tools &amp; Supplies</a>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportRequestsCsv()">${icon('download', '', 15)} Export CSV</button>
-              ${Store.isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export DB (.sql)</button>` : ''}
+              ${Store.isAdmin() ? `<button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export SQL (.sql)</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportRequestsExcel()">${icon('download', '', 15)} Export Excel (.xlsx)</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 15)} Print Log</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="openSosModal()">${icon('bolt', '', 15)} Test SOS Alert</button>
             </div>
@@ -2434,8 +2434,8 @@
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;" class="no-print">
               <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 14)} Print Report</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="exportConsoleHistoryCsv()">${icon('download', '', 14)} Export CSV</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 14)} Export DB (.sql)</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="exportConsoleHistorySql()">${icon('download', '', 14)} Export SQL (.sql)</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="exportConsoleHistoryExcel()">${icon('download', '', 14)} Export Excel (.xlsx)</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportFullJsonBackup()">${icon('download', '', 14)} Export JSON</button>
             </div>
           </div>
@@ -2620,11 +2620,11 @@
 
         <div class="card" style="padding:1.25rem;">
           <h3 style="margin:0 0 0.5rem;">System Data, Reports &amp; Database Backup</h3>
-          <p class="small muted" style="margin:0 0 1rem;">Print clinic reports, export incidents as CSV, or download/restore the full database (.sql or .json) without any server database required.</p>
+          <p class="small muted" style="margin:0 0 1rem;">Print clinic reports, export incidents as Excel (.xlsx), or download/restore the full database (.sql or .json) without any server database required.</p>
           <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 14)} Print Full Report</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportRequestsCsv()">${icon('download', '', 14)} Export Incidents CSV</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 14)} Export SQL Database (.sql)</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 14)} Export SQL (.sql)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportRequestsExcel()">${icon('download', '', 14)} Export Excel (.xlsx)</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportFullJsonBackup()">${icon('download', '', 14)} Export JSON Database (.json)</button>
             <label class="btn btn-outline btn-sm" style="cursor:pointer;">
               ${icon('refresh', '', 14)} Import JSON Database
@@ -2658,8 +2658,8 @@
             </div>
             <div class="dash-actions">
               <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">${icon('printer', '', 15)} Print Report</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportRequestsCsv()">${icon('download', '', 15)} Export CSV</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export DB (.sql)</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="MedAlertStore.exportSqlDatabase()">${icon('download', '', 15)} Export SQL (.sql)</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertStore.exportRequestsExcel()">${icon('download', '', 15)} Export Excel (.xlsx)</button>
             </div>
           </div>
 
@@ -2781,10 +2781,10 @@
     global.location.href = redirectUrl || (role === 'admin' ? 'admin-console.html' : 'admin.html');
   };
 
-  global.exportFilteredHistoryCsv = function () {
+  function getFilteredHistoryRecords() {
     const all = Store.getRequests();
     const ongoingStatuses = ['Ongoing', 'Responder assigned', 'En route'];
-    const filtered = all.filter(r => {
+    return all.filter(r => {
       if (historyFilter === 'ongoing' && !ongoingStatuses.includes(r.status)) return false;
       if (historyFilter === 'completed' && r.status !== 'Completed') return false;
       if (historyFilter === 'high' && r.urgency !== 'High') return false;
@@ -2794,14 +2794,12 @@
       }
       return true;
     });
-    Store.exportRequestsCsv(filtered);
-    UI.showToast('success', `Exported ${filtered.length} history record(s) to CSV.`);
-  };
+  }
 
-  global.exportConsoleHistoryCsv = function () {
+  function getFilteredConsoleHistoryRecords() {
     const allReqs = Store.getRequests();
     const activeStatuses = ['Ongoing', 'Responder assigned', 'En route'];
-    const filtered = allReqs.filter(r => {
+    return allReqs.filter(r => {
       if (consoleHistoryFilter === 'active' && !activeStatuses.includes(r.status)) return false;
       if (consoleHistoryFilter !== 'all' && consoleHistoryFilter !== 'active' && r.status !== consoleHistoryFilter) return false;
       if (consoleUrgencyFilter !== 'all' && r.urgency !== consoleUrgencyFilter) return false;
@@ -2811,9 +2809,35 @@
       }
       return true;
     });
-    Store.exportRequestsCsv(filtered);
-    UI.showToast('success', `Exported ${filtered.length} incident record(s) to CSV.`);
+  }
+
+  global.exportFilteredHistorySql = function () {
+    const filtered = getFilteredHistoryRecords();
+    Store.exportSqlDatabase(filtered);
+    UI.showToast('success', `Exported ${filtered.length} history record(s) to SQL (.sql).`);
   };
+
+  global.exportFilteredHistoryExcel = function () {
+    const filtered = getFilteredHistoryRecords();
+    Store.exportRequestsExcel(filtered);
+    UI.showToast('success', `Exported ${filtered.length} history record(s) to Excel (.xlsx).`);
+  };
+
+  global.exportFilteredHistoryCsv = global.exportFilteredHistorySql;
+
+  global.exportConsoleHistorySql = function () {
+    const filtered = getFilteredConsoleHistoryRecords();
+    Store.exportSqlDatabase(filtered);
+    UI.showToast('success', `Exported ${filtered.length} incident record(s) to SQL (.sql).`);
+  };
+
+  global.exportConsoleHistoryExcel = function () {
+    const filtered = getFilteredConsoleHistoryRecords();
+    Store.exportRequestsExcel(filtered);
+    UI.showToast('success', `Exported ${filtered.length} incident record(s) to Excel (.xlsx).`);
+  };
+
+  global.exportConsoleHistoryCsv = global.exportConsoleHistorySql;
 
   global.handleImportJsonDb = function (event) {
     const file = event.target.files && event.target.files[0];
