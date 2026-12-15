@@ -416,12 +416,12 @@
         </div>
       </div>
 
-      <!-- 4. ASSIGN RESPONDER MODAL -->
+      <!-- 4. ASSIGN RESPONDER / REQUEST REASSIGNMENT MODAL -->
       <div class="modal-backdrop" id="assignModal">
         <div class="modal-card" style="max-width:480px;">
           <div class="modal-header">
             <div>
-              <span class="eyebrow">STAFF DISPATCH</span>
+              <span class="eyebrow" id="assignModalEyebrow">ADMIN DISPATCH &amp; VALIDATION</span>
               <h3 id="assignModalTitle">Assign Medical Responder</h3>
             </div>
             <button type="button" class="modal-close" onclick="closeModal('assignModal')">&times;</button>
@@ -429,9 +429,25 @@
           <form id="assignModalForm">
             <input type="hidden" id="assignModalReqId" value="">
             <div class="modal-body">
-              <div class="field" style="margin-bottom:1.2rem;">
-                <label for="assignResponderSelect">Select Available Responder</label>
+              <div id="assignModalNotice" style="display:none;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:0.7rem 0.85rem;border-radius:8px;font-size:0.82rem;margin-bottom:1rem;line-height:1.45;"></div>
+              <div class="field" style="margin-bottom:1rem;">
+                <label for="assignResponderSelect" id="assignResponderLabel">Select Available Responder</label>
                 <select id="assignResponderSelect" required>${responderOpts}</select>
+              </div>
+              <div class="field" id="assignReasonFieldWrap" style="display:none;margin-bottom:1rem;">
+                <label for="assignReasonSelect">Reason for Reassignment *</label>
+                <select id="assignReasonSelect">
+                  <option value="">-- Select Reason --</option>
+                  <option value="Nurse currently occupied with another emergency">Nurse currently occupied with another emergency</option>
+                  <option value="Shift handover / End of shift">Shift handover / End of shift</option>
+                  <option value="Closer responder available near location">Closer responder available near location</option>
+                  <option value="Specialized medical skill required">Specialized medical skill required</option>
+                  <option value="Other">Other</option>
+                </select>
+                <div id="assignReasonOtherWrap" class="other-input-wrap" style="display:none;">
+                  <input id="assignReasonOtherInput" placeholder="Specify exact reason for reassignment...">
+                  <button type="button" class="btn btn-outline btn-sm other-reset-btn" id="assignReasonOtherReset" title="Back to preset reasons">&times; List</button>
+                </div>
               </div>
               <div class="field">
                 <label for="assignEtaInput">Estimated Arrival Time (ETA)</label>
@@ -440,7 +456,7 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline" onclick="closeModal('assignModal')">Cancel</button>
-              <button type="submit" class="btn btn-primary">Dispatch Staff &rarr;</button>
+              <button type="submit" class="btn btn-primary" id="assignModalSubmitBtn">Assign &amp; Validate &rarr;</button>
             </div>
           </form>
         </div>
@@ -1112,6 +1128,8 @@
       });
     }
 
+    bindOtherSelect('assignReasonSelect', 'assignReasonOtherWrap', 'assignReasonOtherInput', 'assignReasonOtherReset', 'Other', '');
+
     const assignForm = document.getElementById('assignModalForm');
     if (assignForm) {
       assignForm.addEventListener('submit', e => {
@@ -1119,10 +1137,27 @@
         const id = document.getElementById('assignModalReqId').value;
         const resp = document.getElementById('assignResponderSelect').value;
         const eta = document.getElementById('assignEtaInput').value;
-        Store.assignResponder(id, resp, eta);
-        closeModal('assignModal');
-        showToast('success', `Dispatched ${resp} to ${id}.`);
-        triggerRefresh();
+
+        if (Store.isAdmin()) {
+          const updated = Store.assignResponder(id, resp, eta);
+          if (!updated) {
+            showToast('error', 'Unable to assign responder.');
+            return;
+          }
+          closeModal('assignModal');
+          showToast('success', `Validated & assigned ${resp} to ${id}.`);
+          triggerRefresh();
+        } else {
+          const reason = getSelectOrOtherValue('assignReasonSelect', 'assignReasonOtherInput');
+          const res = Store.requestReassignment(id, resp, reason, eta);
+          if (!res.ok) {
+            showToast('error', res.error || 'Please provide a reason for reassignment.');
+            return;
+          }
+          closeModal('assignModal');
+          showToast('info', `Reassignment request for ${id} sent to Admin for approval.`);
+          triggerRefresh();
+        }
       });
     }
 
@@ -1428,9 +1463,62 @@
   };
 
   global.openAssignModal = function (id) {
+    const Store = global.MedAlertStore;
+    const isAdmin = Store.isAdmin();
+    const r = Store.getRequestById(id);
+
+    if (!isAdmin && (!r || !r.assigned_to)) {
+      showToast('warning', 'Only the Admin can validate and assign the initial nurse.');
+      return;
+    }
+
     refreshResponderSelects();
     document.getElementById('assignModalReqId').value = id;
-    document.getElementById('assignModalTitle').textContent = `Assign Staff to ${id}`;
+
+    const eyebrow = document.getElementById('assignModalEyebrow');
+    const title = document.getElementById('assignModalTitle');
+    const notice = document.getElementById('assignModalNotice');
+    const respLabel = document.getElementById('assignResponderLabel');
+    const reasonWrap = document.getElementById('assignReasonFieldWrap');
+    const reasonSel = document.getElementById('assignReasonSelect');
+    const submitBtn = document.getElementById('assignModalSubmitBtn');
+    const etaInput = document.getElementById('assignEtaInput');
+
+    if (etaInput && r && r.eta) {
+      etaInput.value = r.eta;
+    }
+
+    if (isAdmin) {
+      if (eyebrow) eyebrow.textContent = 'ADMIN DISPATCH & VALIDATION';
+      if (title) title.textContent = (r && r.assigned_to) ? `Reassign Nurse for ${id}` : `Assign & Validate Nurse for ${id}`;
+      if (respLabel) respLabel.textContent = 'Select Available Nurse / Responder';
+      if (notice) {
+        if (r && r.pending_reassignment) {
+          notice.style.display = 'block';
+          notice.innerHTML = `<strong>Pending Staff Request:</strong> ${escapeHtml(r.pending_reassignment.requested_by)} requested <strong>${escapeHtml(r.pending_reassignment.requested_to)}</strong>.<br>Reason: ${escapeHtml(r.pending_reassignment.reason)}`;
+        } else {
+          notice.style.display = 'none';
+          notice.innerHTML = '';
+        }
+      }
+      if (reasonWrap) reasonWrap.style.display = 'none';
+      if (reasonSel) reasonSel.required = false;
+      const otherInp = document.getElementById('assignReasonOtherInput');
+      if (otherInp) otherInp.required = false;
+      if (submitBtn) submitBtn.innerHTML = (r && r.assigned_to) ? 'Confirm Nurse Reassignment &rarr;' : 'Assign &amp; Validate &rarr;';
+    } else {
+      if (eyebrow) eyebrow.textContent = 'STAFF REASSIGNMENT REQUEST';
+      if (title) title.textContent = `Request Nurse Reassignment (${id})`;
+      if (respLabel) respLabel.textContent = 'Select Replacement Nurse / Responder';
+      if (notice) {
+        notice.style.display = 'block';
+        notice.innerHTML = `<strong>Admin Approval Required:</strong> Current responder (<strong>${escapeHtml(r.assigned_to)}</strong>) remains active until Admin validates your reason and approves this reassignment.`;
+      }
+      if (reasonWrap) reasonWrap.style.display = 'block';
+      setSelectOrOtherValue('assignReasonSelect', 'assignReasonOtherWrap', 'assignReasonOtherInput', '');
+      if (submitBtn) submitBtn.innerHTML = 'Submit for Admin Approval &rarr;';
+    }
+
     global.openModal('assignModal');
   };
 
@@ -1550,12 +1638,34 @@
     if (!r) return;
 
     const isStaff = Store.isStaff();
+    const isAdmin = Store.isAdmin();
     const doneSteps = (r.timeline || []).filter(s => s.done).length;
     const totalSteps = Math.max(1, (r.timeline || []).length);
     const pct = r.status === 'Cancelled' ? 100 : Math.round((doneSteps / totalSteps) * 100);
 
     document.getElementById('modalReqEyebrow').textContent = `REQUEST RECORD • ${r.id}`;
     document.getElementById('modalReqId').textContent = `${r.student_name || 'Student'} — ${r.issue}`;
+
+    let pendingReassignHtml = '';
+    if (r.pending_reassignment) {
+      const pr = r.pending_reassignment;
+      pendingReassignHtml = `
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:0.85rem 1rem;margin-bottom:1.1rem;font-size:0.84rem;color:#78350F;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+            <strong style="color:#92400E;">Pending Nurse Reassignment (Awaiting Admin Approval)</strong>
+            <span class="small">${escapeHtml(pr.requested_time || pr.requested_at || '')}</span>
+          </div>
+          <div>Requested Replacement: <strong>${escapeHtml(pr.requested_to)}</strong> (from ${escapeHtml(pr.current_assigned || 'Unassigned')})</div>
+          <div style="margin-top:0.25rem;">Reason: <strong>${escapeHtml(pr.reason)}</strong> &middot; Requested by ${escapeHtml(pr.requested_by || 'Clinic Staff')}</div>
+          ${isAdmin ? `
+            <div style="display:flex;gap:0.5rem;margin-top:0.65rem;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.approveReassignmentFromModal('${escapeHtml(r.id)}')">${icon('check', '', 13)} Approve Reassignment</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" onclick="MedAlertUI.rejectReassignmentFromModal('${escapeHtml(r.id)}')">${icon('x', '', 13)} Decline</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
 
     let notesHtml = '';
     if (r.notes && r.notes.length > 0) {
@@ -1600,19 +1710,30 @@
       `;
     }
 
+    let assignControlHtml = '';
+    if (isAdmin) {
+      assignControlHtml = `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailModal'); openAssignModal('${escapeHtml(r.id)}')">${icon('doctor', '', 14)} ${r.assigned_to ? 'Reassign Nurse' : 'Assign &amp; Validate Nurse'}</button>`;
+    } else if (r.assigned_to) {
+      assignControlHtml = `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailModal'); openAssignModal('${escapeHtml(r.id)}')">${icon('doctor', '', 14)} Request Reassignment</button>`;
+    } else {
+      assignControlHtml = `<span class="badge pending">Awaiting Admin Validation</span>`;
+    }
+
     const staffControlBar = isStaff ? `
       <div style="background:#F8FAFC;border:1px solid var(--gray-200);border-radius:10px;padding:0.85rem 1rem;margin-bottom:1.1rem;">
         <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--gray-500);margin-bottom:0.6rem;">
-          Clinic &amp; Admin Controls
+          ${isAdmin ? 'Admin Validation &amp; Dispatch Controls' : 'Clinic Staff Response Controls'}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-          <select id="modalStatusSelect" style="width:auto;padding:0.4rem 0.65rem;font-size:0.8rem;">
-            ${['Ongoing', 'Responder assigned', 'En route', 'Completed', 'Cancelled'].map(s => `
-              <option value="${escapeHtml(s)}" ${r.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>
-            `).join('')}
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.updateStatusFromModal('${escapeHtml(r.id)}')">Update Status</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailModal'); openAssignModal('${escapeHtml(r.id)}')">${icon('doctor', '', 14)} ${r.assigned_to ? 'Reassign Nurse' : 'Assign Nurse'}</button>
+          ${(isAdmin || r.assigned_to) ? `
+            <select id="modalStatusSelect" style="width:auto;padding:0.4rem 0.65rem;font-size:0.8rem;">
+              ${['Ongoing', 'Responder assigned', 'En route', 'Completed', 'Cancelled'].map(s => `
+                <option value="${escapeHtml(s)}" ${r.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>
+              `).join('')}
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" onclick="MedAlertUI.updateStatusFromModal('${escapeHtml(r.id)}')">Update Status</button>
+          ` : ''}
+          ${assignControlHtml}
           <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('requestDetailModal'); openEditRequestModal('${escapeHtml(r.id)}')">${icon('edit', '', 14)} Edit Info</button>
         </div>
       </div>
@@ -1627,6 +1748,7 @@
         <span style="font-size:0.8rem;font-weight:700;color:var(--gray-600);">Progress: ${pct}%</span>
       </div>
 
+      ${pendingReassignHtml}
       ${staffControlBar}
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;padding:1rem;font-size:0.85rem;">
@@ -1793,6 +1915,26 @@
       if (!sel) return;
       global.MedAlertStore.updateRequestStatus(id, sel.value);
       showToast('success', `Request ${id} updated to "${sel.value}".`);
+      triggerRefresh();
+      global.showRequestModal(id);
+    },
+    approveReassignmentFromModal(id) {
+      const res = global.MedAlertStore.approveReassignment(id);
+      if (!res.ok) {
+        showToast('error', res.error || 'Unable to approve reassignment.');
+        return;
+      }
+      showToast('success', `Approved nurse reassignment for ${id}.`);
+      triggerRefresh();
+      global.showRequestModal(id);
+    },
+    rejectReassignmentFromModal(id) {
+      const res = global.MedAlertStore.rejectReassignment(id);
+      if (!res.ok) {
+        showToast('error', res.error || 'Unable to decline reassignment.');
+        return;
+      }
+      showToast('info', `Declined nurse reassignment for ${id}.`);
       triggerRefresh();
       global.showRequestModal(id);
     },

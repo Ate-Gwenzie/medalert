@@ -414,8 +414,8 @@
       ? existingTimeline.map(s => ({ ...s }))
       : [
           { title: 'Request Received', desc: 'Logged into campus emergency triage system', time: tNow, done: true },
-          { title: 'Clinic Triage Review', desc: 'Reviewed by campus health center desk', time: 'Pending', done: false },
-          { title: 'Responder Assigned', desc: 'Awaiting medical responder assignment', time: 'Pending', done: false },
+          { title: 'Admin Review & Validation', desc: 'Awaiting Admin review and nurse assignment', time: 'Pending', done: false },
+          { title: 'Nurse / Responder Assigned', desc: 'Awaiting Admin nurse assignment & validation', time: 'Pending', done: false },
           { title: 'En Route to Location', desc: 'Responder moving to reported campus zone', time: 'Pending', done: false },
           { title: 'Care & Resolution', desc: 'On-site care & clinic log completion', time: 'Pending', done: false }
         ];
@@ -424,19 +424,19 @@
 
     if (status === 'Ongoing') {
       base[0].done = true;
-      base[1] = { ...base[1], done: true, time: base[1].time === 'Pending' ? tNow : base[1].time };
-      base[2].done = false;
-      base[3].done = false;
-      base[4].done = false;
+      base[1] = { title: 'Admin Review & Validation', desc: 'Awaiting Admin review and nurse assignment', time: 'Pending', done: false };
+      base[2] = { title: 'Nurse / Responder Assigned', desc: 'Awaiting Admin nurse assignment & validation', time: 'Pending', done: false };
+      base[3] = { ...base[3], done: false, time: 'Pending' };
+      base[4] = { ...base[4], done: false, time: 'Pending' };
     } else if (status === 'Responder assigned') {
       base[0].done = true;
-      base[1] = { ...base[1], done: true, time: base[1].time === 'Pending' ? tNow : base[1].time };
-      base[2] = { title: 'Responder Assigned', desc: `${responderLabel} dispatched to scene`, time: tNow, done: true };
+      base[1] = { title: 'Admin Review & Validation', desc: 'Request validated and nurse dispatch authorized by Admin', time: base[1].time === 'Pending' ? tNow : base[1].time, done: true };
+      base[2] = { title: 'Nurse / Responder Assigned', desc: `${responderLabel} assigned & validated by Admin`, time: tNow, done: true };
       base[3] = { ...base[3], done: false, time: 'Pending' };
       base[4] = { ...base[4], done: false, time: 'Pending' };
     } else if (status === 'En route') {
       base[0].done = true;
-      base[1].done = true;
+      base[1] = { ...base[1], done: true, time: base[1].time === 'Pending' ? tNow : base[1].time };
       base[2] = { ...base[2], done: true, time: base[2].time === 'Pending' ? tNow : base[2].time };
       base[3] = { title: 'En Route to Location', desc: `${responderLabel} is heading to your campus location`, time: tNow, done: true };
       base[4] = { ...base[4], done: false, time: 'Pending' };
@@ -607,10 +607,11 @@
         assigned_to: null,
         created: formatNow(),
         cancellation_reason: null,
+        pending_reassignment: null,
         timeline: [
           { title: 'Request Received', desc: 'Logged into campus emergency triage system', time: tShort, done: true },
-          { title: 'Clinic Triage Review', desc: 'Queued for immediate Registered Nurse triage', time: tShort, done: true },
-          { title: 'Responder Assigned', desc: 'Matching nearest available responder', time: 'Pending', done: false },
+          { title: 'Admin Review & Validation', desc: 'Queued for Admin validation & nurse assignment', time: 'Pending', done: false },
+          { title: 'Nurse / Responder Assigned', desc: 'Awaiting Admin nurse assignment', time: 'Pending', done: false },
           { title: 'En Route to Location', desc: 'Responder preparing medical kit', time: 'Pending', done: false },
           { title: 'Care & Resolution', desc: 'On-site medical care & evaluation', time: 'Pending', done: false }
         ],
@@ -656,10 +657,11 @@
         assigned_to: null,
         created: formatNow(),
         cancellation_reason: null,
+        pending_reassignment: null,
         timeline: [
           { title: 'SOS Beacon Triggered', desc: 'High-priority emergency alert transmitted', time: tShort, done: true },
-          { title: 'Priority Triage Alert', desc: 'Flagged at top of Clinic Dispatch Queue', time: tShort, done: true },
-          { title: 'Responder Assigned', desc: 'Dispatching closest responder & security unit', time: 'Pending', done: false },
+          { title: 'Admin Priority Review', desc: 'Flagged at top of Admin & Clinic Dispatch Queue', time: 'Pending', done: false },
+          { title: 'Nurse / Responder Assigned', desc: 'Awaiting Admin validation & immediate dispatch', time: 'Pending', done: false },
           { title: 'En Route to Location', desc: 'Emergency kit & AED standby', time: 'Pending', done: false },
           { title: 'Care & Resolution', desc: 'On-scene stabilization & evaluation', time: 'Pending', done: false }
         ],
@@ -737,11 +739,15 @@
 
     assignResponder(id, responderDisplay, eta) {
       const state = loadState();
+      if (!state.user || state.user.role !== 'admin') return null;
       const req = state.requests.find(r => r.id === id);
       if (!req) return null;
 
+      const adminName = state.user.name || 'Campus Health Admin';
       req.assigned_to = responderDisplay;
       req.eta = (eta || '').trim() || '4 mins';
+      req.pending_reassignment = null;
+      req.validated_by = adminName;
       if (req.status === 'Ongoing') {
         req.status = 'Responder assigned';
       }
@@ -749,9 +755,9 @@
 
       req.notes = req.notes || [];
       req.notes.push({
-        by: 'Clinic Dispatch',
+        by: adminName,
         time: formatTimeShort(),
-        text: `Dispatched ${responderDisplay} (ETA: ${req.eta}).`
+        text: `Validated request and assigned ${responderDisplay} (ETA: ${req.eta}).`
       });
 
       // Mark matched staff member busy
@@ -764,14 +770,149 @@
       state.notifications.unshift({
         notification_id: state.nextNotifId++,
         notification_type: 'dispatch',
-        title: `Responder Dispatched: ${id}`,
-        message: `${responderDisplay} assigned to ${req.location} (ETA ${req.eta}).`,
+        title: `Responder Assigned & Validated: ${id}`,
+        message: `${adminName} assigned ${responderDisplay} to ${req.location} (ETA ${req.eta}).`,
         is_read: false,
         time_ago: 'Just now'
       });
 
       saveState(state);
       return req;
+    },
+
+    requestReassignment(id, requestedTo, reason, eta) {
+      const state = loadState();
+      const cleanTo = (requestedTo || '').trim();
+      const cleanReason = (reason || '').trim();
+      if (!cleanTo || !cleanReason) {
+        return { ok: false, error: 'Please select a nurse and provide a reason for reassignment.' };
+      }
+
+      const req = state.requests.find(r => r.id === id);
+      if (!req) return { ok: false, error: 'Request not found.' };
+      if (!req.assigned_to) {
+        return { ok: false, error: 'Initial nurse assignment must be validated by Admin first.' };
+      }
+
+      const staffUser = state.user;
+      const requesterName = (staffUser && staffUser.name) ? staffUser.name : 'Clinic Staff';
+      const tShort = formatTimeShort();
+
+      req.pending_reassignment = {
+        requested_to: cleanTo,
+        current_assigned: req.assigned_to,
+        reason: cleanReason,
+        eta: (eta || '').trim() || req.eta || '4 mins',
+        requested_by: requesterName,
+        requested_at: formatNow(),
+        requested_time: tShort
+      };
+
+      req.notes = req.notes || [];
+      req.notes.push({
+        by: requesterName,
+        time: tShort,
+        text: `Requested nurse reassignment to ${cleanTo} (Pending Admin Approval). Reason: ${cleanReason}`
+      });
+
+      state.notifications.unshift({
+        notification_id: state.nextNotifId++,
+        notification_type: 'admin',
+        title: `Reassignment Approval Needed: ${id}`,
+        message: `${requesterName} requested reassigning ${id} to ${cleanTo}. Reason: ${cleanReason}`,
+        is_read: false,
+        time_ago: 'Just now'
+      });
+
+      saveState(state);
+      return { ok: true, request: req };
+    },
+
+    approveReassignment(id) {
+      const state = loadState();
+      if (!state.user || state.user.role !== 'admin') {
+        return { ok: false, error: 'Only Admin can approve nurse reassignments.' };
+      }
+      const req = state.requests.find(r => r.id === id);
+      if (!req || !req.pending_reassignment) {
+        return { ok: false, error: 'No pending reassignment request found.' };
+      }
+
+      const p = req.pending_reassignment;
+      const adminName = state.user.name || 'Campus Health Admin';
+      const prevAssigned = req.assigned_to;
+      req.assigned_to = p.requested_to;
+      req.eta = p.eta || req.eta || '4 mins';
+      req.pending_reassignment = null;
+      req.validated_by = adminName;
+      if (req.status === 'Ongoing') {
+        req.status = 'Responder assigned';
+      }
+      req.timeline = buildTimelineForStatus(req.status, req.timeline, req);
+
+      state.staff.forEach(s => {
+        if (p.requested_to.includes(s.full_name)) {
+          s.availability = 'busy';
+        }
+      });
+
+      req.notes = req.notes || [];
+      req.notes.push({
+        by: adminName,
+        time: formatTimeShort(),
+        text: `Approved reassignment from ${prevAssigned || 'Unassigned'} to ${p.requested_to} (ETA: ${req.eta}). Reason: ${p.reason}`
+      });
+
+      state.notifications.unshift({
+        notification_id: state.nextNotifId++,
+        notification_type: 'dispatch',
+        title: `Reassignment Approved: ${id}`,
+        message: `${adminName} approved ${p.requested_to} for ${id} (${req.location}).`,
+        is_read: false,
+        time_ago: 'Just now'
+      });
+
+      saveState(state);
+      return { ok: true, request: req };
+    },
+
+    rejectReassignment(id, reasonNote) {
+      const state = loadState();
+      if (!state.user || state.user.role !== 'admin') {
+        return { ok: false, error: 'Only Admin can decline nurse reassignments.' };
+      }
+      const req = state.requests.find(r => r.id === id);
+      if (!req || !req.pending_reassignment) {
+        return { ok: false, error: 'No pending reassignment request found.' };
+      }
+
+      const p = req.pending_reassignment;
+      const adminName = state.user.name || 'Campus Health Admin';
+      const extra = (reasonNote || '').trim();
+      req.pending_reassignment = null;
+
+      req.notes = req.notes || [];
+      req.notes.push({
+        by: adminName,
+        time: formatTimeShort(),
+        text: `Declined reassignment request to ${p.requested_to}${extra ? ` (${extra})` : ''}. Original responder ${req.assigned_to || 'remains unassigned'} retained.`
+      });
+
+      state.notifications.unshift({
+        notification_id: state.nextNotifId++,
+        notification_type: 'admin',
+        title: `Reassignment Declined: ${id}`,
+        message: `${adminName} declined reassignment of ${id} to ${p.requested_to}.`,
+        is_read: false,
+        time_ago: 'Just now'
+      });
+
+      saveState(state);
+      return { ok: true, request: req };
+    },
+
+    getPendingReassignments() {
+      return loadState().requests.filter(r => Boolean(r.pending_reassignment));
     },
 
     addNote(id, author, noteText) {

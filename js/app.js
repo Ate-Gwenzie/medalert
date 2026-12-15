@@ -1110,21 +1110,30 @@
                       <td>
                         ${r.assigned_to ? `
                           <div style="font-weight:600;font-size:0.82rem;color:var(--navy);">${h(r.assigned_to)}</div>
-                          ${r.eta ? `<span class="badge info" style="font-size:0.68rem;margin-top:0.2rem;">ETA: ${h(r.eta)}</span>` : ''}
-                        ` : `
+                          <div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.2rem;">
+                            ${r.eta ? `<span class="badge info" style="font-size:0.68rem;">ETA: ${h(r.eta)}</span>` : ''}
+                            ${r.pending_reassignment ? `<span class="badge pending" style="font-size:0.68rem;" title="Reason: ${h(r.pending_reassignment.reason)}">Reassign Pending</span>` : ''}
+                          </div>
+                        ` : (Store.isAdmin() ? `
                           <button type="button" class="btn btn-outline-danger btn-sm" style="font-size:0.75rem;padding:0.25rem 0.5rem;" onclick="openAssignModal('${h(r.id)}')">
-                            ${icon('plus', '', 12)} Assign Staff
+                            ${icon('plus', '', 12)} Assign Nurse
                           </button>
-                        `}
+                        ` : `
+                          <span class="badge pending" style="font-size:0.72rem;">Awaiting Admin</span>
+                        `)}
                       </td>
                       <td>
                         <div class="inline-actions">
-                          <select id="status-sel-${h(r.id)}" style="width:auto;padding:0.35rem 0.5rem;font-size:0.78rem;">
-                            ${['Ongoing', 'Responder assigned', 'En route', 'Completed', 'Cancelled'].map(s => `
-                              <option value="${h(s)}" ${r.status === s ? 'selected' : ''}>${h(s)}</option>
-                            `).join('')}
-                          </select>
-                          <button type="button" class="btn btn-primary btn-sm" onclick="saveRowStatus('${h(r.id)}')" title="Update status">Save</button>
+                          ${(Store.isAdmin() || r.assigned_to) ? `
+                            <select id="status-sel-${h(r.id)}" style="width:auto;padding:0.35rem 0.5rem;font-size:0.78rem;">
+                              ${['Ongoing', 'Responder assigned', 'En route', 'Completed', 'Cancelled'].map(s => `
+                                <option value="${h(s)}" ${r.status === s ? 'selected' : ''}>${h(s)}</option>
+                              `).join('')}
+                            </select>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="saveRowStatus('${h(r.id)}')" title="Update status">Save</button>
+                          ` : `
+                            <span class="small muted" style="font-size:0.74rem;padding:0 0.25rem;">Admin must assign nurse</span>
+                          `}
                           <button type="button" class="btn btn-outline btn-sm" onclick="showRequestModal('${h(r.id)}')" title="View Entire Request Details">${icon('eye', '', 14)} View All Info</button>
                         </div>
                       </td>
@@ -2069,6 +2078,7 @@
     const eqList = Store.getEquipment();
     const eqStats = Store.getEquipmentStats();
     const allReqs = Store.getRequests();
+    const pendingReassigns = Store.getPendingReassignments();
     const accounts = Store.getAccounts();
     const activeStatuses = ['Ongoing', 'Responder assigned', 'En route'];
     const activeReqs = allReqs.filter(r => activeStatuses.includes(r.status));
@@ -2093,7 +2103,45 @@
     let tabBody = '';
 
     if (adminConsoleTab === 'progress') {
+      const pendingApprovalsHtml = pendingReassigns.length > 0 ? `
+        <div class="card" style="padding:1.1rem 1.25rem;margin-bottom:1.1rem;border:1px solid #FDE68A;background:#FFFBEB;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.75rem;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;color:#92400E;font-size:1.05rem;">Pending Nurse Reassignment Approvals (${pendingReassigns.length})</h2>
+              <p class="small" style="margin:0.15rem 0 0;color:#78350F;">Staff-requested reassignments remain inactive until Admin validates the reason and approves.</p>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.65rem;">
+            ${pendingReassigns.map(r => {
+              const pr = r.pending_reassignment;
+              return `
+                <div style="background:white;border:1px solid #FDE68A;border-radius:10px;padding:0.85rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                  <div style="min-width:220px;flex:1;">
+                    <div style="font-size:0.86rem;font-weight:700;color:var(--navy);">
+                      <span style="font-family:monospace;">${h(r.id)}</span> &mdash; ${h(r.student_name)} (${h(r.issue)})
+                    </div>
+                    <div style="font-size:0.8rem;color:var(--gray-700);margin-top:0.2rem;">
+                      <strong>${h(pr.current_assigned || 'Unassigned')}</strong> &rarr; <strong style="color:var(--primary);">${h(pr.requested_to)}</strong>
+                      <span class="small muted">(${h(pr.requested_by || 'Staff')}, ${h(pr.requested_time || '')})</span>
+                    </div>
+                    <div style="font-size:0.8rem;color:#92400E;margin-top:0.2rem;">
+                      <strong>Reason:</strong> ${h(pr.reason)}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="showRequestModal('${h(r.id)}')">${icon('eye', '', 14)} View All Info</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="handleApproveReassignment('${h(r.id)}')">${icon('check', '', 14)} Approve</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="handleRejectReassignment('${h(r.id)}')">${icon('x', '', 14)} Decline</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
       tabBody = `
+        ${pendingApprovalsHtml}
         <div class="card" style="padding:1.25rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
             <div>
@@ -2148,22 +2196,33 @@
                     </div>
 
                     <div style="font-size:0.82rem;color:var(--gray-700);">
-                      <strong>Assigned Responder:</strong> ${h(r.assigned_to || 'Unassigned')}
+                      <strong>Assigned Responder:</strong> ${h(r.assigned_to || 'Awaiting Admin Validation')}
                     </div>
+
+                    ${r.pending_reassignment ? `
+                      <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:0.45rem 0.7rem;font-size:0.78rem;color:#92400E;">
+                        <strong>Reassign Request:</strong> &rarr; ${h(r.pending_reassignment.requested_to)}<br>
+                        <span style="color:#78350F;">Reason: ${h(r.pending_reassignment.reason)}</span>
+                      </div>
+                    ` : ''}
 
                     <div class="monitor-card-footer">
                       <button type="button" class="btn btn-outline btn-sm" onclick="showRequestModal('${h(r.id)}')">
                         ${icon('eye', '', 14)} View All Info
                       </button>
-                      ${!r.assigned_to ? `
+                      ${r.pending_reassignment ? `
+                        <button type="button" class="btn btn-primary btn-sm" onclick="handleApproveReassignment('${h(r.id)}')">
+                          ${icon('check', '', 14)} Approve Reassign
+                        </button>
+                      ` : (!r.assigned_to ? `
                         <button type="button" class="btn btn-primary btn-sm" onclick="openAssignModal('${h(r.id)}')">
-                          ${icon('doctor', '', 14)} Assign Nurse
+                          ${icon('doctor', '', 14)} Assign &amp; Validate
                         </button>
                       ` : `
                         <button type="button" class="btn btn-primary btn-sm" onclick="quickAdvanceStatus('${h(r.id)}', 'Completed')">
                           ${icon('check', '', 14)} Complete
                         </button>
-                      `}
+                      `)}
                     </div>
                   </article>
                 `;
@@ -2556,6 +2615,26 @@
     renderAdminConsole();
     const inp = document.getElementById('consoleAcctSearchInput');
     if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  };
+
+  global.handleApproveReassignment = function (id) {
+    const res = Store.approveReassignment(id);
+    if (!res.ok) {
+      UI.showToast('error', res.error || 'Unable to approve reassignment.');
+      return;
+    }
+    UI.showToast('success', `Approved nurse reassignment for ${id}.`);
+    UI.triggerRefresh();
+  };
+
+  global.handleRejectReassignment = function (id) {
+    const res = Store.rejectReassignment(id);
+    if (!res.ok) {
+      UI.showToast('error', res.error || 'Unable to decline reassignment.');
+      return;
+    }
+    UI.showToast('info', `Declined nurse reassignment for ${id}.`);
+    UI.triggerRefresh();
   };
 
   global.quickSignInDemo = function (name, role, redirectUrl) {
