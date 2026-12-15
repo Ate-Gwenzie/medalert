@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/index.php", "destination": "/", "permanent": false },
+    { "source": "/home.php", "destination": "/mainpage.html", "permanent": false },
+    { "source": "/mainpage.php", "destination": "/mainpage.html", "permanent": false },
+    { "source": "/form.php", "destination": "/form.html", "permanent": false },
+    { "source": "/sent.php", "destination": "/sent.html", "permanent": false },
+    { "source": "/history.php", "destination": "/history.html", "permanent": false },
+    { "source": "/admin.php", "destination": "/admin.html", "permanent": false },
+    { "source": "/staff.php", "destination": "/staff.html", "permanent": false },
+    { "source": "/equipment.php", "destination": "/equipment.html", "permanent": false },
+    { "source": "/login.php", "destination": "/login.html", "permanent": false },
+    { "source": "/track-request", "destination": "/track.html", "permanent": false },
+    { "source": "/admin-user", "destination": "/admin-console.html", "permanent": false },
+    { "source": "/admin-users", "destination": "/admin-console.html", "permanent": false },
+    { "source": "/admin-portal", "destination": "/admin-console.html", "permanent": false }
+  ]
+}
